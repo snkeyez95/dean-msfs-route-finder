@@ -54,6 +54,22 @@ analyzing that data well - comparative, quantitative, and to the point.
   onward** (when telemetry was added); earlier flights have none - treat absence as "predates
   telemetry," not "nothing happened." This is what lets a spike be tied to a flight phase, an
   altitude, a VRAM level, or another process hogging the CPU.
+- **FREEZES + "window in front" (v6.38.0, 2026-12-01). Read this before quoting max frametime or felt
+  stutters.** ABRP's frame reader (stats.js / report_charts.js, MAX_VALID_MS = 1000) has ALWAYS
+  dropped every frame of 1 s or more. So `max_ft_ms`, P99, `perceptible_count` and the report chart
+  never include freezes; a flight can read "smooth" and still have frozen for seconds. To see them,
+  read the raw `frametimes.csv` (`MsBetweenPresents` ≥ 1000, timed by `TimeInMs`).
+  - From v6.38.0, `telemetry.csv` has `fg_proc`: the process whose window was in front, once a
+    second (blank on older flights). `top_proc` is NOT that: it's the busiest other process, so never
+    infer "he alt-tabbed" from `top_proc`. I did that on 2026-12-01 and was wrong.
+  - With `fg_proc` present, `smoothness.focus` holds:
+    - `freezes`: frames ≥1 s with the sim in front, as `[{at_s, ms}]`;
+    - `away_s` / `away_apps`: time spent in another app;
+    - `perceptible_away` / `away_long`: long frames from that time, set aside.
+  - `smoothness.perceptible_count` = 100 ms–1 s frames with the sim in front (`perceptible_raw` keeps
+    the old count); `freeze_count` is also in the index entry.
+  - A freeze cluster (several ≥1 s frames within a couple of minutes, sim in front) is a real problem:
+    check the Windows System log (Tcpip 4266 port exhaustion, display/driver events) for that time.
 - `Sessions\combined_report.html` - already does TLOD-vs-smoothness/VRAM charting and a filterable
   table; mention it as a no-token follow-up but don't treat it as a substitute for the analysis
   asked for here.

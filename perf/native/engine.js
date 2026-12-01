@@ -17,6 +17,7 @@ const { buildCombinedReport } = require('./report_combined.js');
 const { buildSessionsNavJs, INDEX_CSV_FIELDS } = require('./index_writer.js');
 const { writeSidecar: writeAutofpsSidecar } = require('./autofps_log.js');
 const { detectPeriodicStutter } = require('./periodicity.js');
+const { focusForFlight } = require('./focus.js');
 
 const HEAD_TRIM_S = 5;
 // vatsim_traffic (v6.11.0) = VATSIM pilots within 40nm of own ship (vPilot's default injection
@@ -24,7 +25,9 @@ const HEAD_TRIM_S = 5;
 // order in capture.js (the CSV writer is positional).
 // udp_total / udp_top (v6.25.0) = UDP endpoints in use + biggest holder ("name:count"), sampled every
 // 15s (udp_ports.js) — the port-exhaustion watch; blank until the first sample lands.
-const TELEMETRY_COLUMNS = ['wall_ms', 'phase', 'alt_ft', 'vram_mb', 'sys_ram_pct', 'sys_cpu_pct', 'top_proc', 'top_proc_cpu', 'gspeed_kt', 'vatsim_traffic', 'udp_total', 'udp_top'];
+// fg_proc (v6.38.0) = process name of the window in front (focus.js) — tells a real freeze from time
+// spent in another app. Blank on flights before v6.38.0 and if the helper couldn't start.
+const TELEMETRY_COLUMNS = ['wall_ms', 'phase', 'alt_ft', 'vram_mb', 'sys_ram_pct', 'sys_cpu_pct', 'top_proc', 'top_proc_cpu', 'gspeed_kt', 'vatsim_traffic', 'udp_total', 'udp_top', 'fg_proc'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const p2 = n => String(n).padStart(2, '0');
 
@@ -159,6 +162,18 @@ function fileSession(opts) {
   // v6.12.1: periodic-stutter classification (engine-overload signature vs one-off hitches) — the
   // ResetXPDR-style cadence test over the full trimmed frametimes. Null = flight too short.
   try { smoothness.periodic_stutter = detectPeriodicStutter(ft); } catch (_) {}
+  // v6.38.0: felt stutters only count while the sim was in front (time in another app is set aside),
+  // and freezes of 1 s or more — which the frame reader has always dropped — are read from the raw CSV
+  // and listed. Flights without "window in front" data are untouched (focusForFlight → null).
+  try {
+    const f = focusForFlight(rawCsvPath, tel, HEAD_TRIM_S, teardownS);
+    if (f) {
+      smoothness.perceptible_raw = smoothness.perceptible_count;
+      smoothness.perceptible_count = f.perceptible_focus;
+      smoothness.freeze_count = f.freezes.length;
+      smoothness.focus = f;
+    }
+  } catch (_) {}
   // per-phase VRAM (peak/avg) from the just-written telemetry, merged into the frametime phase stats
   // so each of the 5 phases (incl. departing/arrival taxi) carries both metrics (Dean 2026-07-07).
   try {
@@ -242,6 +257,8 @@ function fileSession(opts) {
     // because a short flight is mostly taxi/descent and reads rough for that reason alone.
     frametime_stdev_ms: smoothness.frametime_stdev_ms, spike_count: smoothness.spike_count,
     perceptible_count: smoothness.perceptible_count, duration_seconds: smoothness.duration_seconds,
+    // v6.38.0: freezes of 1 s+ with the sim in front (absent on flights without "window in front" data)
+    ...(smoothness.freeze_count != null ? { freeze_count: smoothness.freeze_count } : {}),
     ...(settings.experiment ? { experiment: settings.experiment } : {}),   // Settings Lab tag (absent = normal flight)
     // v6.15.7 RECORD NOW: a deliberate bench session. `excluded` is what every consumer already
     // honours (baseline, coverage, drift, Settings A/B, Scenery), so one flag quarantines it

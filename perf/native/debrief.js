@@ -149,6 +149,9 @@ function buildDebrief(opts) {
   const ul = require('./udp_ports.js').debriefLine(settings.udp);
   if (ul) lines.push({ text: ul, tone: 'bad' });
 
+  // 7. v6.38.0 — real freezes (sim in front, ≥1 s) and time spent in another app
+  for (const l of require('./focus.js').debriefLines(stats.focus)) lines.push(l);
+
   return { word: GRADE_WORD[grade], color: GRADE_COL[grade], grade, headSub, rank, autofps: af, lines };
 }
 

@@ -22,6 +22,7 @@ const { buildCombinedReport } = require('./report_combined.js');
 const { writeSidecar: writeAutofpsSidecar } = require('./autofps_log.js');
 
 const { detectPeriodicStutter } = require('./periodicity.js');
+const { focusForFlight } = require('./focus.js');
 
 const HEAD = 5;
 const TRIM_V = 'teardown';   // marker: this sidecar carries the v6.6 teardown-corrected metrics/phases
@@ -59,11 +60,18 @@ function readTrimmedFt(dir, summary) {
   return { ft, teardownS: tS };
 }
 // Teardown-corrected top-level metrics from the trimmed frametimes (single pass).
-function corrMetrics(ft) {
+// v6.38.0: when the flight logged which window was in front (tel rows carry fg_proc), felt stutters
+// count only while the sim was in front — the same rule the capture applies (focus.js), so this
+// correction pass can never put the "tabbed out" frames back. Flights without that data: unchanged.
+function corrMetrics(ft, focus) {
   let max = 0, spike = 0, perc = 0;
   for (const v of ft) { if (v > max) max = v; if (v > 50) spike++; if (v > 100) perc++; }
-  return { max_ft_ms: r2(max), spike_count: spike, perceptible_count: perc };
+  const out = { max_ft_ms: r2(max), spike_count: spike, perceptible_count: perc };
+  if (focus) { out.perceptible_raw = perc; out.perceptible_count = focus.perceptible_focus; out.freeze_count = focus.freezes.length; }
+  return out;
 }
+// The flight's focus split, computed exactly like the capture does (null for flights without the data).
+const focusOf = (dir, tel, t) => { try { return focusForFlight(path.join(dir, 'frametimes.csv'), tel, HEAD, t.teardownS); } catch (_) { return null; } };
 function routeIcaos(summary) {
   const route = String((summary.settings && summary.settings.simbrief_route) || summary.notes || '').toUpperCase();
   const m = /([A-Z]{3,4})-([A-Z]{3,4})/.exec(route);
@@ -84,7 +92,7 @@ function computeExt(dir, summary) {
   for (const ph of Object.keys(phases)) if (pv[ph]) { phases[ph].vram_peak = pv[ph].vram_peak; phases[ph].vram_avg = pv[ph].vram_avg; }
   const { dep_icao, arr_icao } = routeIcaos(summary);
   return Object.assign({ v: 1, phases, dep_icao, arr_icao, teardown_trim_s: r1(t.teardownS), trim_v: TRIM_V, vram_v: VRAM_V, phase_v: PHASE_V,
-    landing_fake_bounces: fakeBounces(tel) }, corrMetrics(t.ft));
+    landing_fake_bounces: fakeBounces(tel) }, corrMetrics(t.ft, focusOf(dir, tel, t)));
 }
 
 // v6.26.1: bounces the pre-fix LandingTracker counted that were really a 1-s "airborne" flicker while
@@ -147,7 +155,8 @@ function regenReport(dir, summary, ext, tpSet, history) {
     const ft = t.ft, sortedFt = ft.slice().sort((a, b) => a - b);
     const sm = summary.smoothness || {};
     const phases = (ext && ext.phases) || sm.phases || null;
-    const stats = Object.assign({}, sm, corrMetrics(ft), phases ? { phases } : {});   // corrected max/spike; does NOT touch summary.json
+    let telR = null; try { telR = readTelemetry(dir); } catch (_) {}
+    const stats = Object.assign({}, sm, corrMetrics(ft, focusOf(dir, telR, t)), phases ? { phases } : {});   // corrected max/spike; does NOT touch summary.json
     // v6.12.1: the regenerated verdict needs the periodicity classification (summary first, sidecar for old flights)
     if (stats.periodic_stutter === undefined && ext && ext.periodic_stutter !== undefined) stats.periodic_stutter = ext.periodic_stutter;
     const dep_icao = (ext && ext.dep_icao) || (summary.settings && summary.settings.dep_icao) || routeIcaos(summary).dep_icao;

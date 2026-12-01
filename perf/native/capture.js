@@ -19,6 +19,7 @@ const { tailLatest: autofpsTailLatest } = require('./autofps_log.js');
 const { getDriverVersion, getSimVersion, getSimbriefRoute, normalizeAircraftTitle, vatsimConnected, fetchVatsimPilots } = require('./sysinfo.js');
 const { fileSession } = require('./engine.js');
 const { UdpSampler } = require('./udp_ports.js');
+const { FocusSampler } = require('./focus.js');
 
 const HEAD_TRIM_S = 5, STOP_BUFFER_S = 30, TAIL_FALLBACK_S = 60, MIN_TAIL_TRIM_S = 5;
 // v6.11.0: traffic-density radius = vPilot's default aircraft injection/draw distance, so the count
@@ -274,6 +275,9 @@ async function runAutoCapture(opts) {
   // v6.25.0 network-port watch: async netstat every 15s (never blocks the 1 Hz tick) — the evidence
   // for the UDP port-exhaustion freezes only exists while the burst is happening.
   const udp = new UdpSampler(15000).start();
+  // v6.38.0: which window is in front, once a second (one long-lived helper, below-normal priority) —
+  // separates "the sim froze" from "you were in another app" for felt stutters and test verdicts.
+  const focus = new FocusSampler().start();
 
   const telemetryRows = [];
   const tick = setInterval(() => {
@@ -300,6 +304,7 @@ async function runAutoCapture(opts) {
       g != null ? g.toFixed(1) : '',    // v6.9.5: ground speed persisted → movement-based end-trim anchor
       (() => { const c = trafficCount(trafficPilots, lat, lon); return c != null ? c : ''; })(),   // v6.11.0: pilots within 40nm
       ...(() => { const u = udp.latest(); return u ? [u.total, u.top] : ['', '']; })(),   // v6.25.0: udp_total, udp_top
+      focus.latest() || '',                                                              // v6.38.0: fg_proc
     ]);
   }, 1000);
 
@@ -337,7 +342,7 @@ async function runAutoCapture(opts) {
   clearInterval(liveIv); clearPerfLive(opts.dataRoot);   // strip disappears from the overlay at capture end
   if (trafficIv) clearInterval(trafficIv);
   if (lateIv) clearInterval(lateIv);
-  stopPresentmon(proc); vram.stop(); telem.stop(); sampler.stop(); udp.stop();
+  stopPresentmon(proc); vram.stop(); telem.stop(); sampler.stop(); udp.stop(); focus.stop();
   await sleep(1000);                            // CSV flush grace
 
   if (!fs.existsSync(tmpCsv) || fs.statSync(tmpCsv).size < 1024) {

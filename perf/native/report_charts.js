@@ -245,7 +245,7 @@ function readTelemetry(sessionDir){
     out.push({ wall_ms: num(row, 'wall_ms'), phase: row['phase'] || '', alt_ft: num(row, 'alt_ft'),
       vram_mb: num(row, 'vram_mb'), sys_ram_pct: num(row, 'sys_ram_pct'), sys_cpu_pct: num(row, 'sys_cpu_pct'),
       top_proc: row['top_proc'] || '', top_proc_cpu: num(row, 'top_proc_cpu'), gspeed_kt: num(row, 'gspeed_kt'),
-      vatsim_traffic: num(row, 'vatsim_traffic') });
+      vatsim_traffic: num(row, 'vatsim_traffic'), fg_proc: row['fg_proc'] || '' });   // v6.38.0
   }
   const filtered = out.filter(r => r.wall_ms !== null);
   filtered.sort((a, b) => a.wall_ms - b.wall_ms);

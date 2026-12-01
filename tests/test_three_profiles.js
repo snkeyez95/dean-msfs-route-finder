@@ -35,7 +35,18 @@ function fresh(simUp) {
   return { dir, st, flag, ucfg: path.join(dir, 'UserCfg.opt'), file: path.join(dir, 'sim_profiles.json') };
 }
 const sim = c => P.readProfileable(fs.readFileSync(c.ucfg, 'utf8'));
-const LS = 'Graphics/VolumetricLights/Quality', CS = 'Graphics/ContactShadows/Quality', SSR = 'Graphics/SSR/Quality';
+const LS = 'Graphics/VolumetricLights/Quality', CS = 'Graphics/ContactShadows/Quality';
+// Test changes are picked from Dean's CURRENT ABRP Suggested, so these checks keep working as he adds
+// proven changes (v6.38.0: reflections Ultra joined Suggested, which broke a hard-coded "reflections" test).
+const CANDS = [
+  { name: 'Shadow maps 2048', set: 'Shadow maps = 2048', id: 'Graphics/Shadows/Size', v: 2048 },
+  { name: 'Clouds High', set: 'Volumetric clouds quality = High', id: 'Graphics/VolumetricClouds/Quality', v: 2 },
+  { name: 'Windshield Low', set: 'Windshield effects = Low', id: 'Graphics/WindShield/Quality', v: 0 },
+  { name: 'Render scaling 140%', set: 'Render scaling = 140%', id: 'Video/PrimaryScaling', v: 1.4 },
+];
+function pickTests(sugValues) { const ok = CANDS.filter(x => !P._equal(sugValues[x.id], x.v)); return [ok[0], ok[1]]; }
+const block = (x) => 'ABRP-PROFILE v1\nname: ' + x.name + '\nset: ' + x.set + '\nflights: 3\nwhy: test';
+
 const R = makeRenderer();
 const page = (L, extra) => { R.set(Object.assign({ _SP: L, _spTriOpen: null, _spShowMore: false, _spOpen: {}, _spPaste: { open: false, text: '', preview: null }, _spStart: null, _spClip: null, _spMsg: null }, extra || {})); return R.render(); };
 const text = h => h.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
@@ -58,6 +69,8 @@ try {
   } else console.log('  (your live file is already set up — set-up checks skipped)');
   { const before = sha(c.ucfg); c.st.list(); T('nothing is written to the sim file just by opening the page', sha(c.ucfg) === before); }
   const baseFrozen = JSON.stringify(st0.baseline);
+  const [A, B] = pickTests(L.three.suggested.values);
+  const NADD = L.three.suggested.adds.length;
 
   console.log('2. the dot');
   let r = c.st.flyNext({ to: 'baseline' });
@@ -72,9 +85,9 @@ try {
   T('pre-flight with the sim running refuses to write', r.ok === false && /MSFS is running/.test(r.line));
   c.flag.up = false;
   r = c.st.preflight({ dry: true });
-  T('Launch + Capture dry run names the profile and how many settings it sets', r.ok && r.target === 'suggested' && r.changes === 2 && /ABRP Suggested · 2 settings will be set/.test(r.line), r.line);
+  T('Launch + Capture dry run names the profile and how many settings it sets', r.ok && r.target === 'suggested' && r.changes === NADD && new RegExp('ABRP Suggested · ' + NADD + ' settings? will be set').test(r.line), r.line);
   r = c.st.preflight({});
-  T('pre-flight applies the dotted profile, verified', r.ok && sim(c)[LS] === 3 && sim(c)[CS] === 3 && /2 settings set and verified/.test(r.line), r.line);
+  T('pre-flight applies the dotted profile, verified', r.ok && sim(c)[LS] === 3 && sim(c)[CS] === 3 && new RegExp(NADD + ' settings? set and verified').test(r.line), r.line);
   T('…and the status line is back to "ok"', c.st.list().status.kind === 'ok');
   r = c.st.flyNext({ to: 'experimental' });
   T('Experimental can’t be picked when no test exists', !r.ok && /no test running/i.test(r.msg));
@@ -83,28 +96,28 @@ try {
   T('after picks and applies, the Baseline is byte-for-byte the same', JSON.stringify(c.st.load().baseline) === baseFrozen);
 
   console.log('4. a test, start to finish');
-  const startTxt = 'ABRP-PROFILE v1\nname: Reflections Ultra\nset: Raymarched reflections quality = Ultra\nflights: 3\nwhy: test';
+  const startTxt = block(A);
   r = c.st.experimentCreate({ text: startTxt, start: true });
   L = c.st.list();
   T('Start test: the test is built on ABRP Suggested and the dot moves to Experimental', r.ok && r.started && r.experiment.baseName === 'ABRP Suggested' && L.flyNext === 'experimental', r.msg);
-  T('…and it’s in the sim now (sim was closed): reflections Ultra, light shafts still Ultra', sim(c)[SSR] === 3 && sim(c)[LS] === 3);
+  T('…and it’s in the sim now (sim was closed): the test change is in, light shafts still Ultra', P._equal(sim(c)[A.id], A.v) && sim(c)[LS] === 3);
   T('status line: testing, flight 1 of 3 next', L.status.kind === 'running' && L.status.test && L.status.test.budget === 3);
-  r = c.st.experimentCreate({ text: 'ABRP-PROFILE v1\nname: Clouds High\nset: Volumetric clouds quality = High\nflights: 3', start: true });
+  r = c.st.experimentCreate({ text: block(B), start: true });
   L = c.st.list();
-  T('a second test while one runs is saved as "up next" — nothing asked, first test untouched', r.ok && r.queued && L.queue.length === 1 && L.test.name === 'Reflections Ultra' && L.flyNext === 'experimental', r.msg);
+  T('a second test while one runs is saved as "up next" — nothing asked, first test untouched', r.ok && r.queued && L.queue.length === 1 && L.test.name === A.name && L.flyNext === 'experimental', r.msg);
   r = c.st.flyNext({ to: 'baseline' });
   L = c.st.list();
-  T('a Baseline sanity flight mid-test is fine: the test keeps running', r.ok && L.test && L.test.name === 'Reflections Ultra' && L.three.experimental && sim(c)[SSR] === st0.baseline.values[SSR]);
+  T('a Baseline sanity flight mid-test is fine: the test keeps running', r.ok && L.test && L.test.name === A.name && L.three.experimental && P._equal(sim(c)[A.id], st0.baseline.values[A.id]));
   c.st.flyNext({ to: 'experimental' });
   const id = L.three.experimental.id;
   r = c.st.addTest({ id });
   T('Add is refused until the test has its flights', !r.ok && /needs 3 flights/.test(r.msg), r.msg);
   r = c.st.dropTest({ id });
   L = c.st.list();
-  T('Drop: test closed, dot back on ABRP Suggested, sim back to it', r.ok && L.flyNext === 'suggested' && sim(c)[SSR] === L.three.suggested.values[SSR] && c.st.load().profiles.find(p => p.id === id).status === 'dropped');
+  T('Drop: test closed, dot back on ABRP Suggested, sim back to it', r.ok && L.flyNext === 'suggested' && P._equal(sim(c)[A.id], L.three.suggested.values[A.id]) && c.st.load().profiles.find(p => p.id === id).status === 'dropped');
   T('the up-next test is now offered to start', L.queue.length === 1 && !L.test);
   r = c.st.startTest({ id: L.queue[0].id });
-  T('Start it: the queued test runs and the dot moves', r.ok && c.st.list().flyNext === 'experimental' && c.st.list().test.name === 'Clouds High', r.msg);
+  T('Start it: the queued test runs and the dot moves', r.ok && c.st.list().flyNext === 'experimental' && c.st.list().test.name === B.name, r.msg);
 
   console.log('5. remove a proven change from ABRP Suggested');
   c = fresh();
@@ -128,21 +141,22 @@ try {
   c = fresh();
   c.st.list();
   fs.mkdirSync(path.join(c.dir, 'inbox'), { recursive: true });
-  fs.writeFileSync(path.join(c.dir, 'inbox', 'reflections.abrp.txt'), startTxt);
+  const [IA, IB] = pickTests(c.st.list().three.suggested.values);
+  fs.writeFileSync(path.join(c.dir, 'inbox', 'test-a.abrp.txt'), block(IA));
   fs.writeFileSync(path.join(c.dir, 'inbox', 'bad.txt'), 'hello, not a test');
   L = c.st.list();
-  T('a test file in the inbox becomes the Experimental test by itself', L.three.experimental && L.three.experimental.name === 'Reflections Ultra' && L.flyNext === 'experimental');
+  T('a test file in the inbox becomes the Experimental test by itself', L.three.experimental && L.three.experimental.name === IA.name && L.flyNext === 'experimental');
   T('the file moves to inbox\\done; the unreadable one to inbox\\rejected', fs.readdirSync(path.join(c.dir, 'inbox', 'done')).length === 1 && fs.readdirSync(path.join(c.dir, 'inbox', 'rejected')).length === 1 && !fs.readdirSync(path.join(c.dir, 'inbox')).some(n => /\.txt$/.test(n)));
   T('the page gets a one-line note for each', L.inboxNotice && L.inboxNotice.items.length === 2 && L.inboxNotice.items.some(i => !i.ok));
   c.st.dismissNotice();
   T('✕ dismisses the note', !c.st.list().inboxNotice);
-  fs.writeFileSync(path.join(c.dir, 'inbox', 'again.txt'), startTxt);
+  fs.writeFileSync(path.join(c.dir, 'inbox', 'again.txt'), block(IA));
   L = c.st.list();
-  T('the same test arriving twice creates nothing new', L.experiments.filter(e => e.name === 'Reflections Ultra').length === 1 && L.inboxNotice.items[0].duplicate);
+  T('the same test arriving twice creates nothing new', L.experiments.filter(e => e.name === IA.name).length === 1 && L.inboxNotice.items[0].duplicate);
   c.flag.up = true;
-  fs.writeFileSync(path.join(c.dir, 'inbox', 'w.txt'), 'ABRP-PROFILE v1\nname: Clouds High\nset: Volumetric clouds quality = High');
+  fs.writeFileSync(path.join(c.dir, 'inbox', 'w.txt'), block(IB));
   L = c.st.list();
-  T('a second inbox test while one runs waits as up next', L.queue.some(q => q.name === 'Clouds High') && L.test.name === 'Reflections Ultra');
+  T('a second inbox test while one runs waits as up next', L.queue.some(q => q.name === IB.name) && L.test.name === IA.name);
   c.flag.up = false;
 
   console.log('8. a test that passes / fails (judged on smoothness AND video memory)');
@@ -163,7 +177,10 @@ try {
   T('every card leads with felt stutters, P99 and peak video memory vs the 96% line', ['baseline', 'suggested'].every(w => /Felt stutters[\s\S]*P99 frametime[\s\S]*Peak video memory[\s\S]*96%/.test(text(card(w)))));
   T('Baseline says it never changes and carries the update check', /Never changes/.test(text(card('baseline'))) && /sp-check/.test(card('baseline')));
   T('Experimental is empty and can’t be picked', /Empty\. Start a test/.test(text(card('experimental'))) && /data-who="experimental"[\s\S]{0,400}disabled/.test(card('experimental')));
-  T('one next-test idea with Start test; more is folded', /🧪 Next test/.test(t) && /Raymarched reflections Ultra/.test(t) && />Start test</.test(h));
+  { const ideas = (L.proposals && L.proposals.proposals) || [];
+    T(ideas.length ? 'one next-test idea (' + ideas[0].name + ') with Start test; more is folded'
+                   : 'no ABRP ideas left (all at their top step): the Next test section says why, no Start test button',
+      /🧪 Next test/.test(t) && (ideas.length ? t.includes(ideas[0].name) && />Start test</.test(h) : t.includes(L.proposals.reason) && !/>Start test</.test(h)), t.slice(t.indexOf('Next test'), t.indexOf('Next test') + 200)); }
   T('everything else is folded under "More"', /▸ More/.test(t) && !/Test history/.test(t) && !/Other saved setups/.test(t));
   const hm = page(L, { _spShowMore: true }), tm = text(hm);
   T('More opens Test history (with the old kept tests) and Other saved setups', /Test history/.test(tm) && /ADDED TO ABRP SUGGESTED/.test(tm) && /Other saved setups/.test(tm) && /Rebuild from flight history/.test(tm));

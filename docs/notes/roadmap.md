@@ -1,3 +1,28 @@
+# v6.38.0 — FREEZES COUNT, TIME IN OTHER APPS DOESN'T (Dean 2026-12-01)
+> ✅ BUILT (awaiting release.bat).
+>
+> **Trigger:** KDEN→KMSP showed 8 frames of ~2.3 s in the climb. I first blamed alt-tab and was WRONG twice:
+> - `top_proc` is the busiest *other* process, not the window in front.
+> - ABRP's frame reader (`MAX_VALID_MS = 1000`, inherited from the Python engine) DROPS every frame of 1 s+. So those frames were never in felt stutters, and freezes have been invisible in every ABRP number.
+>
+> **Built:**
+> - `perf/native/focus.js`: one long-lived PS 5.1 helper per capture (GetForegroundWindow once a second, below-normal priority). Measured 0.08% of one core, 82 MB. It writes telemetry column `fg_proc`.
+> - `readLongFrames` reads frames >100 ms from the RAW csv, timed by TimeInMs.
+> - `focusForFlight` splits them by window in front:
+>   - 100 ms–1 s frames with the sim in front = felt (meaning unchanged, history comparable);
+>   - ≥1 s frames with the sim in front = freezes;
+>   - frames with another app in front = set aside.
+> - `engine.js`: `smoothness.focus` / `freeze_count` / `perceptible_raw`; the index gains `freeze_count`.
+> - `backfill corrMetrics` uses the same function, so the correction pass can't undo it.
+> - `debrief.js` lines: "The sim froze for over a second N times…" and "You were in another app for…".
+> - Past flights are unchanged (no fg_proc).
+> - Tests: new `test_focus.js` 29/29, including real-flight replay and a full `fileSession` into a temp folder.
+> - Made `test_three_profiles` / `test_sim_test_flow` pick test changes from the current ABRP Suggested (reflections had joined it and broken them); `test_udp_ports` column order updated. Board: 55/55.
+>
+> **Possible follow-ups:**
+> - Scan all past raw CSVs for ≥1 s frames (it can't tell freezes from alt-tab historically, but it would show how common they were).
+> - Count freezes in Sim Profiles verdicts.
+
 # v6.37.0 — SIM PROFILES REDESIGN: BASELINE · ABRP SUGGESTED · EXPERIMENTAL + "FLY NEXT" DOT (Dean 2026-11-24, PLAN)
 > ✅ BUILT 2026-11-24 (awaiting release.bat). All three stages shipped together. The store (profiles_store.js) adds:
 > - **One-time set-up:** freezes the Baseline from the history pick, carries kept tests into Suggested, backs up first to sim_profiles.pre-v6.37.json.
@@ -30,6 +55,7 @@
 >   - The AutoFPS band shows on the cards. The cfg reader was right all along (IFR 50/200).
 >   - The idea row shows "↑ Confirm above" while the Start test confirm is open.
 >   - Launch + Capture names only the aircraft whose benchmark is still open (perf-bench-complete IPC).
+> - DECLINED (Dean 2026-12-01, "nah"): judging test P99 and felt stutters on airborne time only. Long payware taxis still feed those two rows, as seen on the KMIA flight of the reflections test, which still passed FREE. Revisit only if a test fails on a taxi-heavy flight.
 > - FINDING: the PMDG 777 benchmark grid (12 cells) has never been filled. AutoFPS flights are excluded from coverage, and every 777 flight so far is AutoFPS. If Dean wants the 777 baselined, it needs non-AutoFPS flights; otherwise drop it from config.benchmark.
 
 ## Context

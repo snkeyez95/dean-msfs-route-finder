@@ -68,9 +68,10 @@ console.log('\nsummary + debrief:');
 console.log('\nwiring:');
 {
   const cols = (engSrc.match(/const TELEMETRY_COLUMNS = \[([^\]]+)\]/) || [])[1].split(',').map(s => s.trim().replace(/'/g, ''));
-  T('telemetry columns end with udp_total, udp_top', cols.slice(-2).join() === 'udp_total,udp_top');
+  // v6.38.0: fg_proc (window in front) is appended after the udp pair
+  T('telemetry columns end with udp_total, udp_top, fg_proc', cols.slice(-3).join() === 'udp_total,udp_top,fg_proc');
   const push = capSrc.slice(capSrc.indexOf('telemetryRows.push(['), capSrc.indexOf(']);', capSrc.indexOf('telemetryRows.push([')));
-  T('capture row pushes udp cells LAST (lockstep with the column list)', /vatsim_traffic|pilots within 40nm/.test(push) && /udp_total, udp_top\s*$/.test(push.trim()));
+  T('capture row pushes the udp cells, then fg_proc LAST (lockstep with the column list)', /vatsim_traffic|pilots within 40nm/.test(push) && /udp_total, udp_top\s*\n\s*focus\.latest\(\) \|\| '',\s*\/\/ v6\.38\.0: fg_proc\s*$/.test(push.trim()), push.trim().slice(-160));
   T('sampler is async (execFile), never spawnSync inside the 1 Hz tick', /netstatAsync/.test(fs.readFileSync(path.join(ROOT, 'perf/native/udp_ports.js'), 'utf8')) && /new UdpSampler\(15000\)\.start\(\)/.test(capSrc));
   T('sampler stopped at capture end + samples handed to fileSession', /udp\.stop\(\)/.test(capSrc) && /udpSamples: udp\.samples/.test(capSrc));
   T('fileSession writes settings.udp + index flag', /settings\.udp = u/.test(engSrc) && /udp_exhaustion:/.test(engSrc));
