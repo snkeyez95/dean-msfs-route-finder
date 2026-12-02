@@ -18,6 +18,7 @@ const fs = require('fs'), path = require('path');
 const P = require('./profiles.js');
 const SCHEMA = require('./usercfg_schema.js');
 const { backupUsercfg } = require('./prep.js');
+const { readVramLimits } = require('./autofps_log.js');
 
 const SAFETY_KEEP = 3;
 
@@ -83,6 +84,12 @@ function createStore(o) {
   const write = o.writeAtomic || _atomic;
   const flights = () => loadFlights(o.sessionsDir || path.join(o.userData, 'Sessions'));
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  // v6.38.1: the video-memory line every verdict and suggestion uses = your AutoFPS "Hold" setting
+  // (VRAM+ on), read fresh from its config; AutoFPS's default 96% when it can't be read. o.vramLimits
+  // lets tests pin it (null = "no AutoFPS config").
+  const vramLimits = () => (o.vramLimits !== undefined ? o.vramLimits : readVramLimits());
+  const vramCap = () => { const l = vramLimits(); return l && l.enabled && l.hold > 0 ? l.hold / 100 : P.VRAM_CAP; };
+  const V = (e, fl) => P.experimentVerdict(e, fl, { vramCap: vramCap() });
 
   function load() {
     try { const j = JSON.parse(fs.readFileSync(file(), 'utf8')); if (j && Array.isArray(j.profiles)) return j; } catch (_) {}
@@ -93,7 +100,7 @@ function createStore(o) {
   // excluded — they hold whatever was there, including test settings).
   function buildSuggestion(fl, extra) {
     const prof = load().profiles.filter(p => p.source !== 'safety' && p.source !== 'suggested' && p.source !== 'experiment').slice().reverse();
-    return P.suggest(fl, Object.assign({ profiles: prof }, extra || {}));
+    return P.suggest(fl, Object.assign({ profiles: prof, vramCap: vramCap() }, extra || {}));
   }
   function current() { try { return P.readProfileable(fs.readFileSync(ucfg(), 'utf8')); } catch (_) { return null; } }
 
@@ -126,7 +133,7 @@ function createStore(o) {
   }
   function experimentsWithVerdicts(st, fl) {
     return st.profiles.filter(p => p.source === 'experiment').map(e => {
-      const v = P.experimentVerdict(e, fl);
+      const v = V(e, fl);
       return Object.assign({}, e, { result: v, resultsText: P.experimentResultsText(e, v), text: P.toChangeText(e) });
     });
   }
@@ -188,7 +195,7 @@ function createStore(o) {
     const kept = st.profiles.filter(p => p.source === 'experiment' && p.status === 'kept')
       .sort((a, b) => String(a.finished || '').localeCompare(String(b.finished || '')));
     for (const e of kept) {
-      const v = P.experimentVerdict(e, fl);
+      const v = V(e, fl);
       for (const c of e.changes || []) {
         if (P._equal(base[c.id], c.to)) continue;
         const rec = { id: c.id, from: base[c.id], to: c.to, name: e.name, expId: e.id, verdict: v.verdict, n: v.n, added: e.finished || new Date().toISOString() };
@@ -212,7 +219,7 @@ function createStore(o) {
       if (st.flyNext === 'experimental') {
         const t = activeTest(st);
         if (!t) { st.flyNext = 'suggested'; dirty = true; }
-        else if (P.experimentVerdict(t, fl).done) {
+        else if (V(t, fl).done) {
           st.flyNext = 'suggested'; dirty = true;
           st.notice = { ts: new Date().toISOString(), text: 'Test “' + t.name + '” has all its flights, so your next flight flies ABRP Suggested again.' };
         }
@@ -269,7 +276,7 @@ function createStore(o) {
     const { st, fl } = ready();
     const e = st.profiles.find(p => p.id === (a && a.id) && p.source === 'experiment');
     if (!e || !st.baseline) return { ok: false, msg: 'Test not found.' };
-    const v = P.experimentVerdict(e, fl);
+    const v = V(e, fl);
     if (!v.done) return { ok: false, msg: 'This test needs ' + v.budget + ' flights before it can be judged (' + v.n + ' so far).' };
     if (!v.passed) return { ok: false, msg: 'This test didn\'t pass (' + v.verdict + '), so it can\'t join ABRP Suggested.' };
     st.suggested = st.suggested || { adds: [] };
@@ -288,7 +295,7 @@ function createStore(o) {
     const { st, fl } = ready();
     const e = st.profiles.find(p => p.id === (a && a.id) && p.source === 'experiment');
     if (!e) return { ok: false, msg: 'Test not found.' };
-    const v = P.experimentVerdict(e, fl);
+    const v = V(e, fl);
     Object.assign(e, { status: 'dropped', verdict: v.verdict, finished: new Date().toISOString(), finalN: v.n });
     if (st.flyNext === 'experimental') st.flyNext = 'suggested';
     st.notice = null; save(st);
@@ -372,7 +379,7 @@ function createStore(o) {
     if (!st.baseline) return { ok: true, skipped: true, line: 'Sim Profiles isn\'t set up yet: your settings are left as they are.' };
     if (a.to && LABEL[a.to] && !(a.to === 'experimental' && !activeTest(st))) { st.flyNext = a.to; save(st); st = load(); }
     const who = st.flyNext, values = targetValues(st, who), t = who === 'experimental' ? activeTest(st) : null;
-    const v = t ? P.experimentVerdict(t, fl) : null;
+    const v = t ? V(t, fl) : null;
     const name = LABEL[who] + (t ? ' — ' + t.name + ' (test flight ' + Math.min((v.n || 0) + 1, v.budget) + ' of ' + v.budget + ')' : '');
     const changes = cur && values ? P.diff(cur, values) : [];
     const plan = { ok: true, target: who, name, icon: who === 'baseline' ? '🔒' : who === 'suggested' ? '⭐' : '🧪', changes: changes.length, imported };
@@ -409,7 +416,7 @@ function createStore(o) {
       queue: exps.filter(e => e.status === 'draft').map(e => ({ id: e.id, name: e.name })),
       profiles: st.profiles.filter(p => p.source !== 'experiment').map(p => Object.assign({}, p, { track: P.trackRecord(p.values, fl), text: P.toChangeText(p) })),
       experiments: exps, proposals, nudges: nudgesFor(exps), defaultBase: base ? { id: base.id, name: base.name } : null,
-      runs, suggestion, simRunning: simUp(), schema: SCHEMA.schemaMeta(), vramCap: P.VRAM_CAP,
+      runs, suggestion, simRunning: simUp(), schema: SCHEMA.schemaMeta(), vramCap: vramCap(), vramCapSrc: (() => { const l = vramLimits(); return l && l.enabled && l.hold > 0 ? 'autofps' : 'default'; })(),
       lastApply: st.lastApply ? { profileId: st.lastApply.profileId, name: st.lastApply.name, ts: st.lastApply.ts } : null };
   }
 
@@ -467,7 +474,7 @@ function createStore(o) {
     if (!e) return { ok: false, msg: 'Experiment not found.' };
     // v6.37.0: a finished test is either added to ABRP Suggested or dropped (end / revert = drop)
     if (st.baseline) return a.action === 'keep' || a.action === 'add' ? addTest({ id: e.id }) : dropTest({ id: e.id });
-    const v = P.experimentVerdict(e, flights());
+    const v = V(e, flights());
     if (a.action === 'revert') {
       const r = applyValues(e.baseValues, e.baseName, e.baseId, {});
       if (!r.ok) return r;

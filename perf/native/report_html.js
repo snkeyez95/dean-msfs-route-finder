@@ -136,6 +136,7 @@ function buildReport(sessionId, settings, stats, vram, ftInOrder, sortedFt, sess
     traffic: trafPoints ? trafPoints.map(([x, t]) => [x, PInt(t)]) : null,
     vram: vramPoints ? vramPoints.map(([x, v]) => [x, PInt(v)]) : null,
     cpu: domPoints ? domPoints.map(([x, d]) => [x, PInt(d)]) : null,
+    cpu_kind: (afTrace && afTrace.cpu_src) || 'dom',   // v6.38.1: 'main' = sim main-thread load (AutoFPS test16+)
     tlod_stats: (afTrace && afTrace.stats) ? afTrace.stats : null });
   const phaseHtml = RC.phaseBarsHtml(g(stats, 'phases'), {
     dep_icao: g(settings, 'dep_icao'), arr_icao: g(settings, 'arr_icao'),

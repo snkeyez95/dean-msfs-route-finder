@@ -1,3 +1,21 @@
+# v6.38.1 — AUTOFPS LOG FORMAT + VRAM LINE FROM AUTOFPS HOLD (Dean 2026-12-01)
+> ✅ BUILT (awaiting release.bat).
+>
+> **Log format:** AutoFPS 0.5.7.0-test16+ replaced `Dom:NN%(#n)` with `Load:Main NN% GPU NN% (Tot) VBgt NN% Head NN%`, so ABRP's chart CPU line was blank since ~Nov 30.
+> - `LINE_RE` reads both; samples carry `cpuKind`.
+> - Sidecar v3 adds `cpu_src` (`main`|`dom`); the chart labels it "Main thread load (AutoFPS)" or "Busiest core".
+> - Backfill rebuilds only v2 traces whose CPU field is all-null, and only when the log survives (AutoFPS keeps 3 days). It then forces that one report to regenerate.
+>
+> **VRAM line:** `autofps_log.readVramLimits()` reads `VRAMOverflowHoldTLOD`/`Reduce`/`Recovery` + `VRAMPlusEnabled`.
+> - `profiles.experimentVerdict`/`suggest` take `opts.vramCap` (fallback 0.96).
+> - The store routes every verdict through `V()` and returns `list().vramCap` + `vramCapSrc`.
+>
+> **Tests:** new `tests/test_autofps_v6381.js` 16/16, including a real KLAX-KLAS rebuild in a temp folder. `test_chart_lines` updated to v3. Board 56/56.
+>
+> **Not built (logged):**
+> - Show VBgt (the sim's VRAM budget %) and Head (AutoFPS GPU headroom).
+> - Auto+ try-out after the render-scaling test.
+
 # v6.38.0 — FREEZES COUNT, TIME IN OTHER APPS DOESN'T (Dean 2026-12-01)
 > ✅ BUILT (awaiting release.bat).
 >

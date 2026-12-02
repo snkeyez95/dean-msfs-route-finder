@@ -143,7 +143,7 @@
       var al=altAt(HOVER.x); if(al!=null)rows.push({t:'Altitude   '+Math.round(al).toLocaleString()+' ft',col:colors().faint});
       var tf=nearestAt(trafData,HOVER.x); if(tf!=null)rows.push({t:'VATSIM ≤40nm   '+Math.round(tf),col:colors().bad});
       var vr=nearestAt(vramData,HOVER.x); if(vr!=null)rows.push({t:'VRAM   '+Math.round(vr).toLocaleString()+' MB',col:vramCol()});
-      var cp=nearestAt(cpuData,HOVER.x); if(cp!=null)rows.push({t:'Busiest core   '+Math.round(cp)+'%',col:cpuCol()});
+      var cp=nearestAt(cpuData,HOVER.x); if(cp!=null)rows.push({t:(CHART.cpu_kind==='main'?'Main thread   ':'Busiest core   ')+Math.round(cp)+'%',col:cpuCol()});
       x.save();x.font='12px sans-serif';var w=0;
       rows.forEach(function(r){x.font=(r.bold?'bold ':'')+'12px sans-serif';w=Math.max(w,x.measureText(r.t).width);});
       var padX=11,padY=8,lh=16.5,bw=w+padX*2,bh=rows.length*lh+padY*2;
@@ -239,7 +239,8 @@
         ?('TLOD (AutoFPS · med '+Math.round(_tlodStat.tlod_med)+' · '+Math.round(_tlodStat.tlod_min)+'–'+Math.round(_tlodStat.tlod_max)+' · '+Math.round(_tlodStat.pct_at_cap)+'% at cap)')
         :'TLOD (AutoFPS)';
       if(d.label==='Traffic')return 'VATSIM traffic';
-      if(d.label==='Busiest core')return 'Busiest core (AutoFPS)';
+      // v6.38.1: AutoFPS test16+ logs the sim's main-thread load instead of the busiest core (same line, same toggle)
+      if(d.label==='Busiest core')return CHART.cpu_kind==='main'?'Main thread load (AutoFPS)':'Busiest core (AutoFPS)';
       if(d.label==='VRAM')return _vramStat
         ?('VRAM (avg '+_mb(_vramStat.avg)+' · peak '+_mb(_vramStat.peak)+' MB)'):'VRAM';
       return d.label;}

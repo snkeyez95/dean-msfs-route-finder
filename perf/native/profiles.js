@@ -296,7 +296,9 @@ function baselineCheck(values, flights) {
 // flights, so a run full of light Citation flights can't beat a Fenix-heavy run just by mix.
 //   feltRatio = Σ felt stutters ÷ Σ (hours × that aircraft's usual felt/hr)   (1.0 = your normal)
 //   p99Delta  = median of (flight p99 − that aircraft's median p99)
-const MIN_BASE = 8, MIN_CANDIDATE = 5, VRAM_CAP = 0.96;   // 96% = AutoFPS's own VRAM hold line; Dean's good setups peak ~93%
+// 96% = AutoFPS's default VRAM Hold line. v6.38.1: callers pass the user's own Hold value (read from the
+// AutoFPS config, autofps_log.readVramLimits) as opts.vramCap; this is only the fallback.
+const MIN_BASE = 8, MIN_CANDIDATE = 5, DEFAULT_VRAM_CAP = 0.96, VRAM_CAP = DEFAULT_VRAM_CAP;
 function _aircraftNorms(flights) {
   const by = {};
   for (const f of flights) { if (f.excluded) continue; const a = f.aircraft || '?'; (by[a] = by[a] || []).push(f); }
@@ -319,6 +321,7 @@ function _score(run, norms) {
 
 function suggest(flights, opts) {
   opts = opts || {};
+  const VRAM_CAP = opts.vramCap > 0 ? opts.vramCap : DEFAULT_VRAM_CAP;   // v6.38.1: the user's AutoFPS Hold line
   const runs = historyRuns(flights);
   const norms = _aircraftNorms(flights || []);
   const vramOk = r => !r.vram || !r.vramTotal || r.vram / r.vramTotal <= VRAM_CAP;
@@ -538,7 +541,8 @@ const EXP_METRICS = [
 
 // Verdict for an experiment vs its base, on flights matched by their logged settings.
 // Same vocabulary as Settings A/B: collecting · free · saves · noeffect · costs · mixed.
-function experimentVerdict(exp, flights) {
+function experimentVerdict(exp, flights, opts) {
+  const VRAM_CAP = opts && opts.vramCap > 0 ? opts.vramCap : DEFAULT_VRAM_CAP;   // v6.38.1: the user's AutoFPS Hold line
   const pool = _taxiPoolFrom(flights);
   const all = (flights || []).filter(f => !f.excluded).map(f => Object.assign({}, f, { _taxiVsAirport: _taxiVsAirport(f, pool) }));
   const norms = _aircraftNorms(all);

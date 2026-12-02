@@ -12,9 +12,11 @@ const fs = require('fs'), path = require('path');
 
 // GPU/VRAM are absent when GPU-Z isn't running — optional groups. Timestamps are LOCAL time
 // (same machine + clock as the capture, so local Date parsing maps them to epoch exactly).
-// m: [1]date [2]time [3]FPS [4]TLOD [5]OLOD [6]AGL [7]VRAM% [8]Dom% (busiest-core load — the
-// bottleneck core; AutoFPS logs it as "Dom:73%(#0)"). VRAM + Dom are optional (older AutoFPS builds).
-const LINE_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+\s+\[\w+\]\s+\[\s*LODController:UpdateVariables\s*\].*?\bFPS:([\d.]+).*?\bTLOD:([\d.]+).*?\bOLOD:([\d.]+).*?\bAGL:(-?[\d.]+)(?:.*?\bVRAM:([\d.]+)%)?(?:.*?\bDom:([\d.]+)%)?/;
+// m: [1]date [2]time [3]FPS [4]TLOD [5]OLOD [6]AGL [7]VRAM% [8]Dom% (busiest-core load, AutoFPS
+// builds up to 0.5.7.0-test15: "Dom:73%(#0)") [9]Main% (v6.38.1: test16+ replaced Dom with
+// "Load:Main 54% GPU 68% (Tot)" — the sim's MAIN-THREAD load, the better CPU-bottleneck signal).
+// VRAM / Dom / Main are all optional (older builds, GPU-Z absent, format changes).
+const LINE_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+\s+\[\w+\]\s+\[\s*LODController:UpdateVariables\s*\].*?\bFPS:([\d.]+).*?\bTLOD:([\d.]+).*?\bOLOD:([\d.]+).*?\bAGL:(-?[\d.]+)(?:.*?\bVRAM:([\d.]+)%)?(?:.*?\bDom:([\d.]+)%)?(?:.*?\bLoad:Main\s+([\d.]+)%)?/;
 
 function defaultLogDir() {
   if (process.env.ABRP_AUTOFPS_LOG_DIR) return process.env.ABRP_AUTOFPS_LOG_DIR;
@@ -62,7 +64,9 @@ function parseTrace(text, t0, t1) {
     if (!isFinite(t) || t < t0 - 5 || t > t1 + 5) continue;
     out.push({ t, tlod: Math.round(parseFloat(m[4])), olod: Math.round(parseFloat(m[5])),
       agl: Math.round(parseFloat(m[6])), vram: m[7] != null ? Math.round(parseFloat(m[7])) : null,
-      dom: m[8] != null ? Math.round(parseFloat(m[8])) : null });
+      // the CPU line: main-thread load on new builds, busiest core on older ones (cpuKind says which)
+      dom: m[9] != null ? Math.round(parseFloat(m[9])) : m[8] != null ? Math.round(parseFloat(m[8])) : null,
+      cpuKind: m[9] != null ? 'main' : m[8] != null ? 'dom' : null });
   }
   return out;
 }
@@ -101,9 +105,12 @@ function buildTrace(logDir, t0, t1) {
 function writeSidecar(sessionDir, anchorEpoch, t0, t1, logDir) {
   const tr = buildTrace(logDir, t0, t1);
   if (!tr) return false;
-  // v2: sample tuple gains a 6th field — dom (busiest-core %). Chart consumers read [0..4] as before;
-  // [5] is the CPU-bottleneck line (null on older AutoFPS builds that don't log Dom).
-  const payload = { v: 2, recording_wall_start: Math.round(anchorEpoch * 1000) / 1000,
+  // v2: sample tuple gains a 6th field — the CPU-bottleneck line (busiest-core %). Chart consumers read
+  // [0..4] as before. v3 (v6.38.1): [5] is main-thread load on AutoFPS test16+ builds; cpu_src says
+  // which ('main' | 'dom' | null) so the chart can name the line correctly.
+  const kinds = new Set(tr.samples.map(s => s.cpuKind).filter(Boolean));
+  const payload = { v: 3, recording_wall_start: Math.round(anchorEpoch * 1000) / 1000,
+    cpu_src: kinds.has('main') ? 'main' : kinds.has('dom') ? 'dom' : null,
     samples: tr.samples.map(s => [Math.round((s.t - anchorEpoch) * 10) / 10, s.tlod, s.olod, s.agl, s.vram, s.dom]),
     stats: tr.stats };
   try { fs.writeFileSync(path.join(sessionDir, 'autofps_trace.json'), JSON.stringify(payload)); return true; }
@@ -165,4 +172,23 @@ function tailLatest(logDir, maxAgeS) {
   } catch (_) { return null; }
 }
 
-module.exports = { defaultLogDir, findLogs, logsForDate, parseTrace, traceStats, buildTrace, writeSidecar, readSidecar, tailLatest, LINE_RE };
+// v6.38.1 — the user's VRAM+ limits from MSFS2024_AutoFPS.config: Hold (TLOD stops rising), Reduce (TLOD
+// drops), Recovery (settings come back), as percentages, plus whether VRAM+ is on. ABRP's "video memory
+// line" follows Hold, so changing it in AutoFPS moves ABRP's line too. null when the config can't be read.
+function readVramLimits(cfgPath) {
+  try {
+    const p = cfgPath || process.env.ABRP_AUTOFPS_CFG ||
+      (process.env.APPDATA ? path.join(process.env.APPDATA, 'MSFS_AutoFPS', 'MSFS2024_AutoFPS.config') : null);
+    if (!p || !fs.existsSync(p)) return null;
+    const xml = fs.readFileSync(p, 'utf8'), kv = {};
+    const re = /<add\s+key="([^"]+)"\s+value="([^"]*)"/g; let m;
+    while ((m = re.exec(xml)) !== null) kv[m[1]] = m[2];
+    const num = k => { const v = parseFloat(kv[k]); return Number.isFinite(v) ? v : null; };
+    const hold = num('VRAMOverflowHoldTLOD');
+    if (hold == null || hold < 50 || hold > 102) return null;           // AutoFPS's own allowed range
+    return { enabled: String(kv.VRAMPlusEnabled).toLowerCase() !== 'false', hold,
+      reduce: num('VRAMOverflowReduceTLOD'), recovery: num('VRAMOverflowSettingsRecovery') };
+  } catch (_) { return null; }
+}
+
+module.exports = { defaultLogDir, findLogs, logsForDate, parseTrace, traceStats, buildTrace, writeSidecar, readSidecar, tailLatest, readVramLimits, LINE_RE };

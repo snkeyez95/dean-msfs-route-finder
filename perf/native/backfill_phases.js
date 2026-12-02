@@ -213,11 +213,17 @@ function runBackfill(sessionsDir, tpIcaos) {
     try {
       // Rebuild when the sidecar is missing OR is the old v1 schema (5-field samples, no busiest-core
       // Dom field) — v6.13.11 adds the CPU line, and existing AutoFPS flights get it if their log survives.
+      // v6.38.1: also rebuild a v2 trace with NO CPU values at all — flights flown on AutoFPS test16+,
+      // whose new "Load:Main" field the old parser missed. Only those flights (recent ones) qualify, and
+      // a rebuild that finds no log writes nothing, so the existing trace is never lost.
       let needTrace = false;
       const tracePath = path.join(dir, 'autofps_trace.json');
       if (summary.settings && summary.settings.autofps_active) {
         if (!fs.existsSync(tracePath)) needTrace = true;
-        else { try { const tj = JSON.parse(fs.readFileSync(tracePath, 'utf8')); if (!tj || !(tj.v >= 2)) needTrace = true; } catch (_) { needTrace = true; } }
+        else { try { const tj = JSON.parse(fs.readFileSync(tracePath, 'utf8'));
+          if (!tj || !(tj.v >= 2)) needTrace = true;
+          else if (tj.v < 3 && Array.isArray(tj.samples) && tj.samples.length && tj.samples.every(x => !Array.isArray(x) || x[5] == null)) needTrace = 'cpu';
+        } catch (_) { needTrace = true; } }
       }
       if (needTrace) {
         const anchor = new Date(String(summary.timestamp)).getTime() / 1000;
@@ -227,7 +233,10 @@ function runBackfill(sessionsDir, tpIcaos) {
             const tel = readTelemetry(dir);
             if (tel && tel.length) durS = Math.max(durS, tel[tel.length - 1].wall_ms / 1000);
           } catch (_) {}
-          if (durS > 0) writeAutofpsSidecar(dir, anchor, anchor - 10, anchor + durS + 30, null);
+          // a rebuilt trace (with the CPU line) means this flight's chart must redraw once
+          if (durS > 0 && writeAutofpsSidecar(dir, anchor, anchor - 10, anchor + durS + 30, null) && needTrace === 'cpu' && ext) {
+            try { delete ext.report_trim_v; fs.writeFileSync(extPath, JSON.stringify(ext)); } catch (_) {}
+          }
         }
       }
     } catch (_) {}
