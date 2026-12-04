@@ -168,7 +168,15 @@ function readAutofpsCfg(cfgPath) {
     const mode = kv.ActiveGraphicsMode || null;
     const tKey = mode ? ('targetFps' + mode + (vfr ? 'VFR' : '')) : null;
     const target = tKey && kv[tKey] != null ? parseInt(kv[tKey], 10) : null;
-    return { min, max, target: Number.isFinite(target) ? target : null, profile: vfr ? 'VFR' : 'IFR' };
+    const out = { min, max, target: Number.isFinite(target) ? target : null, profile: vfr ? 'VFR' : 'IFR' };
+    // v6.38.2: AutoFPS 0.5.7.0-test17+ adds two switches that change how it drives TLOD — Auto+ (trims TLOD
+    // ahead of an FPS dip when headroom runs low) and Cap FPS (it sets MSFS's frame-rate cap). Recorded per
+    // flight so turning either on shows up as a settings change. Only written when ON, so flights before
+    // these keys existed keep the same fingerprint.
+    const on = k => String(kv[k]).toLowerCase() === 'true';
+    if (kv.autoPlus2D != null && on('autoPlus2D')) out.autoplus = true;
+    if (kv.CapFpsEnabled != null && on('CapFpsEnabled')) out.capfps = true;
+    return out;
   } catch (_) { return null; }
 }
 

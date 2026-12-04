@@ -115,6 +115,7 @@ function buildReport(sessionId, settings, stats, vram, ftInOrder, sortedFt, sess
   // v6.13.11: VRAM used (MB, every flight) + busiest-core load (%, AutoFPS flights only) as toggleable lines.
   const vramPoints = RC.chartVramSeries(sessionDir, totalMin);
   const domPoints = RC.chartDomSeries(sessionDir, totalMin);
+  const headPoints = RC.chartHeadSeries(sessionDir, totalMin);   // v6.38.2: AutoFPS headroom %
   let overCount = 0; for(const v of chartFt) if(v > 100.0) overCount++;
   let overMax = g(stats, 'max_ft_ms');
   if(overMax == null) { overMax = 0.0; for(const v of ftInOrder) if(v > overMax) overMax = v; }
@@ -137,6 +138,8 @@ function buildReport(sessionId, settings, stats, vram, ftInOrder, sortedFt, sess
     vram: vramPoints ? vramPoints.map(([x, v]) => [x, PInt(v)]) : null,
     cpu: domPoints ? domPoints.map(([x, d]) => [x, PInt(d)]) : null,
     cpu_kind: (afTrace && afTrace.cpu_src) || 'dom',   // v6.38.1: 'main' = sim main-thread load (AutoFPS test16+)
+    head: headPoints ? headPoints.map(([x, d]) => [x, PInt(d)]) : null,
+    head_src: (afTrace && afTrace.head_src) || null,
     tlod_stats: (afTrace && afTrace.stats) ? afTrace.stats : null });
   const phaseHtml = RC.phaseBarsHtml(g(stats, 'phases'), {
     dep_icao: g(settings, 'dep_icao'), arr_icao: g(settings, 'arr_icao'),

@@ -59,7 +59,7 @@ function loadFlights(sessionsDir) {
       vram: s.peak_vram_mb, vramTotal: sj.vram && sj.vram.total_vram_mb, sim: s.sim_version,
       gpu: sm.avg_gpu_busy_ms != null ? sm.avg_gpu_busy_ms : null, cpuBound: sm.cpu_bound_pct != null ? sm.cpu_bound_pct : null,
       taxiStut: ts.length ? Math.max(...ts) : null, taxiEnds: ends,
-      afps: st.autofps_active ? (ac ? ac.min + '–' + ac.max : 'on') : 'off', traffic: st.online_traffic || 'offline',
+      afps: st.autofps_active ? (ac ? ac.min + '–' + ac.max + (ac.autoplus ? ' Auto+' : '') + (ac.capfps ? ' Cap' : '') : 'on') : 'off', traffic: st.online_traffic || 'offline',
       excluded: !!(s.excluded || midflight || st.experiment || st.manual_capture), settings: st });
   }
   out.taxiPool = taxiPool;      // rides on the array so every existing caller passes it through untouched

@@ -1,3 +1,6 @@
+# v6.38.2 — AUTOFPS TEST19+ LOG + GPU HEADROOM LINE + AUTO+/CAP TRACKING (Dean 2026-12-04)
+> BUILT (awaiting release.bat). AutoFPS test19+ dropped Load:Main from the 10 s UpdateVariables line (now "Load:Limit GPU N%") → CPU line blank on KPHX-KSBP. autofps_log.PERF_RE reads the per-second Log+ OutputPerfLog line (Nat, Main ms, Head %); main % = Main*Nat/10 (median per 10 s window), headroom = window LOW. Trace sidecar v4 adds [6]=head + head_src. New chart line "GPU headroom (AutoFPS)" (magenta, starts hidden, one-time hide for saved chip lists). Backfill rebuilds v<4 traces only for flights <5 days old (log retention). gfx_watch.readAutofpsCfg records autoplus/capfps (only when ON, so older fingerprints are unchanged) → Settings A/B AutoFPS-lane run key + change line "AutoFPS Auto+ Off → On"; Sim Profiles afps band shows " Auto+"/" Cap". tests/test_autofps_v6382.js 21/21; board green; surface checked in the browser pane (both chips + lines render on the rebuilt KPHX-KSBP report). FINDING: at render scaling 130% GPU headroom on payware ground p05 3% (med 14%), airborne med 31% → recommended DROP for the render-scaling test. NOT BUILT: Limit/GfxQ/Rdr lines (Limit always GPU on Dean's rig — total card load incl. FSR FG wins).
+
 # v6.38.1 — AUTOFPS LOG FORMAT + VRAM LINE FROM AUTOFPS HOLD (Dean 2026-12-01)
 > ✅ BUILT (awaiting release.bat).
 >

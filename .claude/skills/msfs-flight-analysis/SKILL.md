@@ -210,6 +210,8 @@ between consecutive TLOD steps in both ms and MB - e.g. "TLOD 80 &rarr; 100: P99
 P99 (the "knee") as the practical ceiling given current settings, and say how much headroom is left
 to the next step up. Caveat low-n buckets (n=1) as unconfirmed.
 
+- autofps_trace.json v4 (v6.38.2): sample tuple [t_rel, tlod, olod, agl, vram%, cpu%, head%]. cpu% = sim main-thread load (cpu_src main) from AutoFPS Log+ per-second lines (Main ms / native frame time, median per 10 s); head% = LOWEST AutoFPS headroom in the window, against head_src (GPU on Dean's rig). Headroom near 0 = the card is maxed (the render-scaling 130% test hit 3% on payware ground). settings.autofps_cfg gains autoplus/capfps (only when on).
+
 ## Spike forensics - put on the Holmes hat
 
 When Dean asks **"what caused that spike", "why did it stutter", "it felt rough on approach/taxi",

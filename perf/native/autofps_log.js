@@ -16,7 +16,16 @@ const fs = require('fs'), path = require('path');
 // builds up to 0.5.7.0-test15: "Dom:73%(#0)") [9]Main% (v6.38.1: test16+ replaced Dom with
 // "Load:Main 54% GPU 68% (Tot)" — the sim's MAIN-THREAD load, the better CPU-bottleneck signal).
 // VRAM / Dom / Main are all optional (older builds, GPU-Z absent, format changes).
-const LINE_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+\s+\[\w+\]\s+\[\s*LODController:UpdateVariables\s*\].*?\bFPS:([\d.]+).*?\bTLOD:([\d.]+).*?\bOLOD:([\d.]+).*?\bAGL:(-?[\d.]+)(?:.*?\bVRAM:([\d.]+)%)?(?:.*?\bDom:([\d.]+)%)?(?:.*?\bLoad:Main\s+([\d.]+)%)?/;
+const LINE_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+\s+\[\w+\]\s+\[\s*LODController:UpdateVariables\s*\].*?\bFPS:([\d.]+).*?\bTLOD:([\d.]+).*?\bOLOD:([\d.]+).*?\bAGL:(-?[\d.]+)(?:.*?\bVRAM:([\d.]+)%)?(?:.*?\bDom:([\d.]+)%)?(?:.*?\bLoad:Main\s+([\d.]+)%)?(?:.*?\bHead\s+(\d+)%\s*([A-Za-z]+))?/;
+// v6.38.2 — AutoFPS 0.5.7.0-test19+ dropped "Load:Main N%" from the 10 s line above (it now reads
+// "Load:Limit GPU 60%", naming only the limiter). The main-thread number moved to a PER-SECOND Log+ line:
+//   ... [ LODController:OutputPerfLog ] FPS:59.8/59.1/Δ-0.2 TLOD:50/200 AGL:9 MSFS:FT 33.6 Nat 30.0 (MSFS)
+//       Main 25.4 Rdr 18.5 Mnp 14.4 UI 8.3 GfxQ 29.7ms Load:Limit GPU 99% VBgt 70% Head 1% GPU GPU:99% VRAM:86%
+// Main is milliseconds per NATIVE frame (Nat = native fps), so main-thread load % = Main ÷ (1000/Nat) — the
+// same meaning as the old "Load:Main %". Head = headroom left before the limiting resource (GPU on Dean's
+// rig) is maxed. Both fold into the 10 s samples (median main %, LOWEST headroom of the window).
+// m: [1]date [2]time [3]Nat [4]Main ms [5]Head% [6]Head kind
+const PERF_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+\s+\[\w+\]\s+\[\s*LODController:OutputPerfLog\s*\].*?\bNat\s+([\d.]+).*?\bMain\s+([\d.]+)(?:.*?\bHead\s+(\d+)%\s*([A-Za-z]+))?/;
 
 function defaultLogDir() {
   if (process.env.ABRP_AUTOFPS_LOG_DIR) return process.env.ABRP_AUTOFPS_LOG_DIR;
@@ -56,17 +65,42 @@ function findLogs(logDir, t0, t1) {
 // Parse UpdateVariables lines from raw log text, keeping samples inside [t0-5, t1+5] epoch-seconds.
 // Returns [{t, tlod, olod, agl, vram}] (t = epoch seconds; vram = % or null). Non-matching lines skip.
 function parseTrace(text, t0, t1) {
-  const out = [];
+  const out = [], perf = [];
   for (const line of String(text || '').split(/\r?\n/)) {
     const m = LINE_RE.exec(line);
-    if (!m) continue;
+    if (!m) {
+      const p = PERF_RE.exec(line);
+      if (p) {
+        const t = new Date(p[1] + 'T' + p[2]).getTime() / 1000, nat = parseFloat(p[3]), main = parseFloat(p[4]);
+        if (isFinite(t) && t >= t0 - 15 && t <= t1 + 5)
+          perf.push({ t, main: nat > 0 && main >= 0 ? Math.min(100, main * nat / 10) : null,
+            head: p[5] != null ? parseInt(p[5], 10) : null, headKind: p[6] || null });
+      }
+      continue;
+    }
     const t = new Date(m[1] + 'T' + m[2]).getTime() / 1000;   // local-time parse (same machine/clock)
     if (!isFinite(t) || t < t0 - 5 || t > t1 + 5) continue;
     out.push({ t, tlod: Math.round(parseFloat(m[4])), olod: Math.round(parseFloat(m[5])),
       agl: Math.round(parseFloat(m[6])), vram: m[7] != null ? Math.round(parseFloat(m[7])) : null,
       // the CPU line: main-thread load on new builds, busiest core on older ones (cpuKind says which)
       dom: m[9] != null ? Math.round(parseFloat(m[9])) : m[8] != null ? Math.round(parseFloat(m[8])) : null,
-      cpuKind: m[9] != null ? 'main' : m[8] != null ? 'dom' : null });
+      cpuKind: m[9] != null ? 'main' : m[8] != null ? 'dom' : null,
+      head: m[10] != null ? parseInt(m[10], 10) : null, headKind: m[11] || null });
+  }
+  // v6.38.2: fold the per-second lines into each 10 s sample — the window since the previous sample.
+  if (perf.length && out.length) {
+    out.sort((x, y) => x.t - y.t); perf.sort((x, y) => x.t - y.t);
+    let j = 0;
+    for (let i = 0; i < out.length; i++) {
+      const lo = i ? out[i - 1].t : out[i].t - 10.5, hi = out[i].t;
+      while (j < perf.length && perf[j].t <= lo) j++;
+      const win = []; for (let k = j; k < perf.length && perf[k].t <= hi; k++) win.push(perf[k]);
+      if (!win.length) continue;
+      const mains = win.map(w => w.main).filter(v => v != null).sort((x, y) => x - y);
+      if (mains.length) { out[i].dom = Math.round(mains[mains.length >> 1]); out[i].cpuKind = 'main'; }
+      const heads = win.filter(w => w.head != null);
+      if (heads.length) { const low = heads.reduce((x, y) => (y.head < x.head ? y : x)); out[i].head = low.head; out[i].headKind = low.headKind; }
+    }
   }
   return out;
 }
@@ -109,9 +143,13 @@ function writeSidecar(sessionDir, anchorEpoch, t0, t1, logDir) {
   // [0..4] as before. v3 (v6.38.1): [5] is main-thread load on AutoFPS test16+ builds; cpu_src says
   // which ('main' | 'dom' | null) so the chart can name the line correctly.
   const kinds = new Set(tr.samples.map(s => s.cpuKind).filter(Boolean));
-  const payload = { v: 3, recording_wall_start: Math.round(anchorEpoch * 1000) / 1000,
+  // v4 (v6.38.2): 7th field = AutoFPS headroom % (lowest in the 10 s window); head_src names what it's
+  // measured against ('GPU' on Dean's rig, 'CPU' when a CPU thread is the limit).
+  const hk = {}; for (const s of tr.samples) if (s.headKind) hk[s.headKind] = (hk[s.headKind] || 0) + 1;
+  const payload = { v: 4, recording_wall_start: Math.round(anchorEpoch * 1000) / 1000,
     cpu_src: kinds.has('main') ? 'main' : kinds.has('dom') ? 'dom' : null,
-    samples: tr.samples.map(s => [Math.round((s.t - anchorEpoch) * 10) / 10, s.tlod, s.olod, s.agl, s.vram, s.dom]),
+    head_src: Object.keys(hk).sort((x, y) => hk[y] - hk[x])[0] || null,
+    samples: tr.samples.map(s => [Math.round((s.t - anchorEpoch) * 10) / 10, s.tlod, s.olod, s.agl, s.vram, s.dom, s.head == null ? null : s.head]),
     stats: tr.stats };
   try { fs.writeFileSync(path.join(sessionDir, 'autofps_trace.json'), JSON.stringify(payload)); return true; }
   catch (_) { return false; }
@@ -191,4 +229,4 @@ function readVramLimits(cfgPath) {
   } catch (_) { return null; }
 }
 
-module.exports = { defaultLogDir, findLogs, logsForDate, parseTrace, traceStats, buildTrace, writeSidecar, readSidecar, tailLatest, readVramLimits, LINE_RE };
+module.exports = { defaultLogDir, findLogs, logsForDate, parseTrace, traceStats, buildTrace, writeSidecar, readSidecar, tailLatest, readVramLimits, LINE_RE, PERF_RE };

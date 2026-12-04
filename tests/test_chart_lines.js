@@ -38,8 +38,8 @@ fs.writeFileSync(path.join(logDir, logName), 'header\n' + txt + '\n');
 const wrote = A.writeSidecar(dir, t0 - 10, t0 - 15, t0 + 30, logDir);
 T('writeSidecar wrote the trace', wrote === true);
 const trace = JSON.parse(fs.readFileSync(path.join(dir, 'autofps_trace.json'), 'utf8'));
-T('sidecar schema is v3 (v6.38.1: + cpu_src, main-thread or busiest-core)', trace.v === 3 && 'cpu_src' in trace, trace.v);
-T('sample tuple has 6 fields', trace.samples[0].length === 6, JSON.stringify(trace.samples[0]));
+T('sidecar schema is v4 (v6.38.2: + headroom field; v6.38.1: cpu_src)', trace.v === 4 && 'cpu_src' in trace && 'head_src' in trace, trace.v);
+T('sample tuple has 7 fields (v4)', trace.samples[0].length === 7, JSON.stringify(trace.samples[0]));
 T('6th field is the busiest core (73)', trace.samples[0][5] === 73);
 T('absent-Dom sample stores null in slot 5', trace.samples[2][5] === null);
 

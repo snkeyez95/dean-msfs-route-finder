@@ -346,7 +346,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 </style></head><body>
 <div id="gsx-toast"></div>
 <div class="tbar">
-  <div class="tname">A Better Route Planner &mdash; v6.38.1</div>
+  <div class="tname">A Better Route Planner &mdash; v6.38.2</div>
   <button class="launch-btn" onclick="launchMSFS()" title="Launch MSFS 2024 via Steam (no storefront)">&#9654; Launch MSFS</button>
   <div id="cap-badge" onclick="sw('perf')" title="A performance capture is active — it runs independently of ABRP and files automatically when you close the sim." style="display:none;align-items:center;gap:7px;margin-left:10px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb, var(--acc) 16%, transparent);border:1px solid var(--acc);color:var(--acc);font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer">
     <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;animation:cappulse 1.4s ease-in-out infinite"></span>
@@ -395,7 +395,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 <div class="sidebar">
   <div class="sb-brand">
     <div class="sb-brand-name">A Better&nbsp;<span class="acc">Route Planner</span></div>
-    <div class="sb-ver">v6.38.1</div>
+    <div class="sb-ver">v6.38.2</div>
   </div>
   <div class="sb-nav">
     <div class="sb-item active" data-tab="dashboard" onclick="sw('dashboard')"><span class="sb-ic">&#9726;</span> Dashboard</div>
@@ -5561,7 +5561,9 @@ function _abRuns(flights){
   const fl=(flights||[]).filter(f=>!f.excluded&&!f.experiment&&f.gfx_fp).slice()
     .sort((a,b)=>String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
   const runsOf=(arr,isA)=>{
-    const key=f=>isA?(f.gfx_fp+'|'+(f.autofps_cfg?(f.autofps_cfg.min+'-'+f.autofps_cfg.max):'?')):f.gfx_fp;
+    // v6.38.2: Auto+ / Cap FPS on = a different AutoFPS behaviour → its own run (suffix only when on, so
+    // older flights keep their key)
+    const key=f=>isA?(f.gfx_fp+'|'+(f.autofps_cfg?(f.autofps_cfg.min+'-'+f.autofps_cfg.max+(f.autofps_cfg.autoplus?'|A+':'')+(f.autofps_cfg.capfps?'|cap':'')):'?')):f.gfx_fp;
     const runs=[];
     for(const f of arr){ const k=key(f);
       if(runs.length&&runs[runs.length-1].key===k)runs[runs.length-1].flights.push(f);
@@ -5593,6 +5595,8 @@ function _abChanges(before,after,isA){
       if(ca.min===cb.min) out.push({ label:'AutoFPS TLOD cap', from:String(ca.max), to:String(cb.max), raw:'' });
       else out.push({ label:'AutoFPS TLOD range', from:ca.min+'–'+ca.max, to:cb.min+'–'+cb.max, raw:'' });
     }
+    if(ca&&cb&&!!ca.autoplus!==!!cb.autoplus) out.push({ label:'AutoFPS Auto+', from:ca.autoplus?'On':'Off', to:cb.autoplus?'On':'Off', raw:'' });
+    if(ca&&cb&&!!ca.capfps!==!!cb.capfps) out.push({ label:'AutoFPS Cap FPS', from:ca.capfps?'On':'Off', to:cb.capfps?'On':'Off', raw:'' });
   }
   return out;
 }
@@ -9632,5 +9636,5 @@ async function downloadCommunityRoutes(){
 
 </script><div style="position:fixed;bottom:8px;right:12px;font-size:10px;color:var(--ink3);
   font-family:'JetBrains Mono',monospace;letter-spacing:.05em;z-index:9999;
-  pointer-events:none;">v6.38.1</div>
+  pointer-events:none;">v6.38.2</div>
 </body></html>

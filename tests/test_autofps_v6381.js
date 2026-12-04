@@ -47,7 +47,7 @@ if (fs.existsSync(path.join(src, 'autofps_trace.json')) && fs.existsSync(path.jo
     const before = fs.readFileSync(path.join(dst, 'report.html'), 'utf8');
     require('../perf/native/backfill_phases.js').runBackfill(tmp, []);
     const after = JSON.parse(fs.readFileSync(path.join(dst, 'autofps_trace.json'), 'utf8'));
-    T('the trace is rebuilt from the surviving log: v3, CPU = main-thread load', after.v === 3 && after.cpu_src === 'main' && after.samples.filter(x => x[5] != null).length > 300, [after.v, after.cpu_src]);
+    T('the trace is rebuilt from the surviving log: v3+, CPU = main-thread load', after.v >= 3 && after.cpu_src === 'main' && after.samples.filter(x => x[5] != null).length > 300, [after.v, after.cpu_src]);
     // a rebuild anchors on the flight's start time (to the second), so the window can differ by a sample or two
     const med = a => { const s = a.map(x => x[1]).sort((p, q) => p - q); return s[s.length >> 1]; };
     T('TLOD trace the same flight (' + after.samples.length + ' vs ' + tr.samples.length + ' samples, median TLOD ' + med(after.samples) + ' vs ' + med(tr.samples) + ')',

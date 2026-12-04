@@ -216,12 +216,16 @@ function chartVramSeries(sessionDir, totalMin){
 // v6.13.11: busiest-core load (%) from the AutoFPS trace sidecar's 6th field (Dom — the bottleneck
 // core, e.g. 73% on core #0). AutoFPS flights only, and only when the trace was built by v2+ of the
 // parser (older sidecars have a 5-field tuple → no CPU line). Same window as chartTlodSeries.
-function chartDomSeries(sessionDir, totalMin){
+function chartDomSeries(sessionDir, totalMin){ return _traceField(sessionDir, totalMin, 5); }
+// v6.38.2: AutoFPS headroom % (7th field of a v4 trace — the lowest headroom AutoFPS logged in each
+// 10 s window). Low = the GPU (or a CPU thread) is about to be maxed out.
+function chartHeadSeries(sessionDir, totalMin){ return _traceField(sessionDir, totalMin, 6); }
+function _traceField(sessionDir, totalMin, idx){
   let side; try { side = JSON.parse(fs.readFileSync(path.join(sessionDir, 'autofps_trace.json'), 'utf8')); } catch(e){ return null; }
   if(!side || !Array.isArray(side.samples) || !side.samples.length) return null;
   const out = [];
   for(const s of side.samples){
-    const tRel = Array.isArray(s) ? s[0] : null, dom = (Array.isArray(s) && s.length > 5) ? s[5] : null;
+    const tRel = Array.isArray(s) ? s[0] : null, dom = (Array.isArray(s) && s.length > idx) ? s[idx] : null;
     if(tRel == null || dom == null) continue;
     const x = (tRel - HEAD_TRIM_S) / 60.0;
     if(!inChartWindow(x, totalMin)) continue;
@@ -266,4 +270,4 @@ function chartAltitudeSeries(sessionDir, totalMin){
   return out.length ? out : null;
 }
 
-module.exports = { readChronological, svgPerfLine, chartFrametimeSeries, rollingMeanSeries, varianceBins, phaseBarsHtml, displayRoute, readTelemetry, chartAltitudeSeries, chartTlodSeries, chartTrafficSeries, chartVramSeries, chartDomSeries, fmt };
+module.exports = { readChronological, svgPerfLine, chartFrametimeSeries, rollingMeanSeries, varianceBins, phaseBarsHtml, displayRoute, readTelemetry, chartAltitudeSeries, chartTlodSeries, chartTrafficSeries, chartVramSeries, chartDomSeries, chartHeadSeries, fmt };

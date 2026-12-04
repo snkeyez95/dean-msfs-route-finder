@@ -24,12 +24,15 @@
     // v6.13.11: VRAM used (MB, every flight) + busiest-core load (%, AutoFPS flights only), toggleable.
     var vramData=(CHART.vram&&CHART.vram.length)?CHART.vram.map(function(p){return {x:p[0],y:p[1]};}):null;
     var cpuData=(CHART.cpu&&CHART.cpu.length)?CHART.cpu.map(function(p){return {x:p[0],y:p[1]};}):null;
+    // v6.38.2: AutoFPS headroom % (lowest per 10 s) — how close the GPU (or a CPU thread) is to maxed out.
+    var headData=(CHART.head&&CHART.head.length)?CHART.head.map(function(p){return {x:p[0],y:p[1]};}):null;
     // Colour-blind-safe (Dean is red-green colorblind): the line MUST NOT use --vram — that theme var
     // is AMBER (#e8a13a, the metrics-panel VRAM bar), and amber-vs-green is the classic deutan
     // confusable pair (this is exactly what bit us in v6.13.11/12). Dedicated var, blue-violet default:
     // blue-family is the safe separation from TLOD's green. Solid line — Dean vetoed dashes.
     var vramCol=function(){return css('--vram-line','#6a7dff');};   // blue-violet
     var cpuCol=function(){return css('--cpu','#2fb6a8');};     // teal
+    var headCol=function(){return css('--head','#d65ac8');};   // magenta (distinct from teal/blue-violet/green for deutan)
     var c=colors();
     var datasets=[];
     if(altData){datasets.push({label:'Altitude',data:altData,yAxisID:'yAlt',
@@ -43,6 +46,8 @@
       borderColor:vramCol(),borderWidth:1.4,pointRadius:0,fill:false,tension:0.25,order:3,spanGaps:true});}
     if(cpuData){datasets.push({label:'Busiest core',data:cpuData,yAxisID:'yCpu',hidden:true,
       borderColor:cpuCol(),borderWidth:1.2,pointRadius:0,fill:false,tension:0.25,order:3,spanGaps:true});}
+    if(headData){datasets.push({label:'Headroom',data:headData,yAxisID:'yCpu',hidden:true,
+      borderColor:headCol(),borderWidth:1.2,pointRadius:0,fill:false,tension:0.25,order:3,spanGaps:true});}
     datasets.push({label:'Frametime',data:buildMs(),yAxisID:'yMs',
       borderColor:c.line,borderWidth:1,pointRadius:0,fill:false,tension:0,order:1});
     datasets.push({label:'Moving average',data:mavgData,yAxisID:'yMs',
@@ -114,6 +119,7 @@
         add('Altitude','yAlt',function(){return colors().faint;});
         add('VRAM','yVram',vramCol);
         add('Busiest core','yCpu',cpuCol);
+        add('Headroom','yCpu',headCol);
         add('Traffic','yTraf',function(){return colors().bad;});
       } else { add('Moving average','y',function(){return colors().amber;}); }
       return out;}
@@ -144,6 +150,7 @@
       var tf=nearestAt(trafData,HOVER.x); if(tf!=null)rows.push({t:'VATSIM ≤40nm   '+Math.round(tf),col:colors().bad});
       var vr=nearestAt(vramData,HOVER.x); if(vr!=null)rows.push({t:'VRAM   '+Math.round(vr).toLocaleString()+' MB',col:vramCol()});
       var cp=nearestAt(cpuData,HOVER.x); if(cp!=null)rows.push({t:(CHART.cpu_kind==='main'?'Main thread   ':'Busiest core   ')+Math.round(cp)+'%',col:cpuCol()});
+      var hd=nearestAt(headData,HOVER.x); if(hd!=null)rows.push({t:(CHART.head_src==='GPU'?'GPU headroom   ':'Headroom   ')+Math.round(hd)+'%',col:headCol()});
       x.save();x.font='12px sans-serif';var w=0;
       rows.forEach(function(r){x.font=(r.bold?'bold ':'')+'12px sans-serif';w=Math.max(w,x.measureText(r.t).width);});
       var padX=11,padY=8,lh=16.5,bw=w+padX*2,bh=rows.length*lh+padY*2;
@@ -232,7 +239,7 @@
       if(d.label==='Frametime')return cc.line; if(d.label==='Avg FPS')return cc.target;
       if(d.label==='Moving average')return cc.amber; if(d.label==='TLOD')return cc.target;
       if(d.label==='Traffic')return cc.bad; if(d.label==='Altitude')return cc.faint;
-      if(d.label==='VRAM')return vramCol(); if(d.label==='Busiest core')return cpuCol(); return cc.text;}
+      if(d.label==='VRAM')return vramCol(); if(d.label==='Busiest core')return cpuCol(); if(d.label==='Headroom')return headCol(); return cc.text;}
     function chipName(d){
       if(d.label==='Frametime')return unit==='fps'?'FPS':'Frame time';
       if(d.label==='TLOD')return _tlodStat
@@ -241,14 +248,18 @@
       if(d.label==='Traffic')return 'VATSIM traffic';
       // v6.38.1: AutoFPS test16+ logs the sim's main-thread load instead of the busiest core (same line, same toggle)
       if(d.label==='Busiest core')return CHART.cpu_kind==='main'?'Main thread load (AutoFPS)':'Busiest core (AutoFPS)';
+      if(d.label==='Headroom')return CHART.head_src==='GPU'?'GPU headroom (AutoFPS)':'Headroom (AutoFPS)';
       if(d.label==='VRAM')return _vramStat
         ?('VRAM (avg '+_mb(_vramStat.avg)+' · peak '+_mb(_vramStat.peak)+' MB)'):'VRAM';
       return d.label;}
     // First run (no saved key) → the two new lines start hidden; everything else shown. After any
     // toggle the saved list is authoritative for EVERY series (so a line you turn ON stays on too).
+    // v6.38.2: Headroom is new — start it hidden once even for a saved list that predates it.
     function seriesHidden(){try{var v=localStorage.getItem('cfxSeriesHidden');
-      if(v==null)return ['VRAM','Busiest core'];
-      return JSON.parse(v)||[];}catch(e){return ['VRAM','Busiest core'];}}
+      if(v==null)return ['VRAM','Busiest core','Headroom'];
+      var l=JSON.parse(v)||[];
+      if(!localStorage.getItem('cfxHeadSeen')){localStorage.setItem('cfxHeadSeen','1');if(l.indexOf('Headroom')<0){l.push('Headroom');localStorage.setItem('cfxSeriesHidden',JSON.stringify(l));}}
+      return l;}catch(e){return ['VRAM','Busiest core','Headroom'];}}
     function renderLegend(){var el=document.getElementById('chartLegend');if(!el)return;
       var h='';
       chart.data.datasets.forEach(function(d){
@@ -409,6 +420,7 @@
         else if(d.label==='Traffic')d.borderColor=cc.bad;
         else if(d.label==='VRAM')d.borderColor=vramCol();
         else if(d.label==='Busiest core')d.borderColor=cpuCol();
+        else if(d.label==='Headroom')d.borderColor=headCol();
         else d.borderColor=cc.faint;});
       ['x','yMs','yAlt'].forEach(function(k){var s=chart.options.scales[k];if(!s)return;
         if(s.grid&&s.grid.color)s.grid.color=cc.grid;

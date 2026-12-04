@@ -223,6 +223,10 @@ function runBackfill(sessionsDir, tpIcaos) {
         else { try { const tj = JSON.parse(fs.readFileSync(tracePath, 'utf8'));
           if (!tj || !(tj.v >= 2)) needTrace = true;
           else if (tj.v < 3 && Array.isArray(tj.samples) && tj.samples.length && tj.samples.every(x => !Array.isArray(x) || x[5] == null)) needTrace = 'cpu';
+          // v6.38.2: pre-v4 traces lack the headroom field (and test19+ flights lost the main-thread
+          // line). AutoFPS keeps only ~3 days of logs, so only recent flights can be rebuilt — older ones
+          // are skipped instead of re-scanning the log folder on every launch.
+          else if (tj.v < 4 && Date.now() - new Date(String(summary.timestamp)).getTime() < 5 * 86400e3) needTrace = 'cpu';
         } catch (_) { needTrace = true; } }
       }
       if (needTrace) {
