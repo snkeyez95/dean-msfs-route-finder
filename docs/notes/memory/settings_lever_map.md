@@ -56,7 +56,10 @@ Buildings, shadow maps, contact shadows and OLOD showed roughly 0% change. One r
 - Water waves (High; GPU −8%).
 - Cubemap reflections (192; ~3%).
 
+**In progress:** Displacement mapping On→Off, queued 2026-12-04 through the inbox (step-down mapping test, 3 flights). Guides predict: 2024 CPU −4% / GPU −8.5%; 2026 +9.7% FPS. My prediction: GPU busy −0.5 to −1 ms, smoothness within noise unless the CPU side matters.
+
 **How to apply:**
+- Use both guides in three ways. (a) Each test states their predicted cost as the hypothesis, and the verdict says whether Dean's rig agreed. (b) Order the queue by their predicted size, biggest first. (c) Where the two guides disagree (trees 5% vs ~20 FPS in forest; raytraced shadows 8% vs 12%; buildings ~4% vs 0%), that lever is worth testing on Dean's own flights.
 - After every finished test, add its measured row here.
 - When suggesting the next test, prefer an unmapped lever whose guide claim matters for Dean's bottleneck: CPU levers for smoothness, VRAM levers for headroom.
 - Say what the test is meant to learn, not only whether it might be an upgrade.
