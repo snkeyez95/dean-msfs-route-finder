@@ -343,6 +343,19 @@ function createStore(o) {
   }
   function dismissNotice() { const st = load(); st.notice = null; if (st.inboxNotice) st.inboxNotice.seen = true; save(st); return { ok: true }; }
 
+  // v6.38.3: the inbox banner only says what is still true. A "New test from Claude: X — it flies next"
+  // line shows only while X is still running or waiting as up next; once the test is finished, kept,
+  // dropped or removed, the line goes by itself (Dean 2026-12-04: a Dec 1 banner still said Render
+  // scaling 130% "flies on your next Launch + Capture" after the test had ended and been removed).
+  // A "couldn't use this file" or "already have it" line clears after 3 days if not dismissed.
+  function liveInboxNotice(st, exps) {
+    const ib = st.inboxNotice;
+    if (!ib || ib.seen || !Array.isArray(ib.items)) return null;
+    const open = new Set((exps || []).filter(e => e.status === 'active' || e.status === 'draft').map(e => e.name));
+    const fresh = Date.now() - new Date(ib.ts).getTime() < 3 * 86400e3;
+    const items = ib.items.filter(it => (it.ok && !it.duplicate) ? open.has(it.name) : fresh);
+    return items.length ? Object.assign({}, ib, { items }) : null;
+  }
   // ── 📥 inbox: Claude drops an ABRP-PROFILE text file in <userData>/inbox; ABRP picks it up ──
   function importInbox() {
     const dir = path.join(o.userData, 'inbox'), out = [];
@@ -412,7 +425,7 @@ function createStore(o) {
     } : null;
     return { ok: true, found: !!cur, current: cur, currentName: cur ? P.profileName(cur) : null, test,
       three, flyNext: st.flyNext || null, inSim: inSimOf(st, cur), status: statusFor(st, cur, test),
-      notice: st.notice || null, inboxNotice: st.inboxNotice && !st.inboxNotice.seen ? st.inboxNotice : null,
+      notice: st.notice || null, inboxNotice: liveInboxNotice(st, exps),
       queue: exps.filter(e => e.status === 'draft').map(e => ({ id: e.id, name: e.name })),
       profiles: st.profiles.filter(p => p.source !== 'experiment').map(p => Object.assign({}, p, { track: P.trackRecord(p.values, fl), text: P.toChangeText(p) })),
       experiments: exps, proposals, nudges: nudgesFor(exps), defaultBase: base ? { id: base.id, name: base.name } : null,

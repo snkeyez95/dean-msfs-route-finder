@@ -157,7 +157,27 @@ try {
   fs.writeFileSync(path.join(c.dir, 'inbox', 'w.txt'), block(IB));
   L = c.st.list();
   T('a second inbox test while one runs waits as up next', L.queue.some(q => q.name === IB.name) && L.test.name === IA.name);
+  T('…and its "saved as up next" line shows', L.inboxNotice && L.inboxNotice.items.some(i => i.name === IB.name && i.queued));
   c.flag.up = false;
+  // v6.38.3: once a test from the inbox is no longer running or queued, its banner line goes by itself
+  const ida = L.experiments.find(e => e.name === IA.name).id, idb = L.experiments.find(e => e.name === IB.name).id;
+  c.st.dropTest({ id: idb });
+  L = c.st.list();
+  T('a queued inbox test that is dropped → its banner line is gone (nothing to dismiss)', !L.inboxNotice || !L.inboxNotice.items.some(i => i.name === IB.name), JSON.stringify(L.inboxNotice));
+  c.st.dropTest({ id: ida });
+  // Dean's Dec 1 case: an undismissed "flies on your next Launch + Capture" line, test long finished
+  const j = JSON.parse(fs.readFileSync(path.join(c.dir, 'sim_profiles.json'), 'utf8'));
+  j.inboxNotice = { ts: '2026-12-01T06:06:46.193Z', items: [{ file: 'render-scaling-130.txt', ok: true, name: IA.name, queued: false }], seen: false };
+  fs.writeFileSync(path.join(c.dir, 'sim_profiles.json'), JSON.stringify(j));
+  L = c.st.list();
+  T('an old "flies next" banner for a finished test no longer shows', !L.inboxNotice, JSON.stringify(L.inboxNotice));
+  T('…and the page renders no inbox line for it', !/New test from Claude/.test(text(page(L))));
+  j.inboxNotice = { ts: new Date().toISOString(), items: [{ file: 'bad.txt', ok: false, msg: 'nope' }], seen: false };
+  fs.writeFileSync(path.join(c.dir, 'sim_profiles.json'), JSON.stringify(j));
+  T('a fresh "couldn\'t use this file" line still shows until dismissed', !!c.st.list().inboxNotice);
+  j.inboxNotice.ts = new Date(Date.now() - 4 * 86400e3).toISOString();
+  fs.writeFileSync(path.join(c.dir, 'sim_profiles.json'), JSON.stringify(j));
+  T('…and clears by itself after 3 days', !c.st.list().inboxNotice);
 
   console.log('8. a test that passes / fails (judged on smoothness AND video memory)');
   T('the verdict says passed for Free / Saves / No effect only', P.experimentVerdict.toString().includes("passed: verdict === 'free' || verdict === 'saves' || verdict === 'noeffect'"));

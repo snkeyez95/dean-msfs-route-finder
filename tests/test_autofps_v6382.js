@@ -51,7 +51,13 @@ if (fs.existsSync(path.join(src, 'autofps_trace.json')) && logs.some(n => n.star
   try {
     const dst = path.join(tmp, FOLDER); fs.mkdirSync(dst, { recursive: true });
     for (const f of fs.readdirSync(src)) fs.copyFileSync(path.join(src, f), path.join(dst, f));
-    const before = JSON.parse(fs.readFileSync(path.join(dst, 'autofps_trace.json'), 'utf8'));
+    // put the copy back in its as-filed state (v3, no CPU values) — the real one may already be repaired
+    const real = JSON.parse(fs.readFileSync(path.join(dst, 'autofps_trace.json'), 'utf8'));
+    const before = { v: 3, recording_wall_start: real.recording_wall_start, cpu_src: null, stats: real.stats,
+      samples: real.samples.map(x => [x[0], x[1], x[2], x[3], x[4], null]) };
+    fs.writeFileSync(path.join(dst, 'autofps_trace.json'), JSON.stringify(before));
+    try { const e = JSON.parse(fs.readFileSync(path.join(dst, 'phases_ext.json'), 'utf8')); delete e.report_trim_v; fs.writeFileSync(path.join(dst, 'phases_ext.json'), JSON.stringify(e)); } catch (_) {}
+    fs.copyFileSync(path.join(src, 'report.html'), path.join(dst, 'report.html'));
     const idx = JSON.parse(fs.readFileSync(path.join(SESS, 'index.json'), 'utf8'));
     const entry = idx.sessions.find(s => s.folder.replace(/\//g, '\\') === FOLDER);
     fs.writeFileSync(path.join(tmp, 'index.json'), JSON.stringify({ version: '1.0', sessions: [Object.assign({}, entry, { folder: FOLDER })] }));
@@ -64,7 +70,7 @@ if (fs.existsSync(path.join(src, 'autofps_trace.json')) && logs.some(n => n.star
     const rep = fs.readFileSync(path.join(dst, 'report.html'), 'utf8');
     T('the report redraws with both lines in its chart data', /"cpu":\s*\[\[/.test(rep) && /"head":\s*\[\[/.test(rep) && /"head_src":\s*"GPU"/.test(rep) && /"cpu_kind":\s*"main"/.test(rep));
     T('the chart names the new line "GPU headroom (AutoFPS)"', /GPU headroom \(AutoFPS\)/.test(rep));
-    T("Dean's real flight folder was not touched", JSON.parse(fs.readFileSync(path.join(src, 'autofps_trace.json'), 'utf8')).v === before.v);
+    T("Dean's real flight folder was not touched by this test", JSON.parse(fs.readFileSync(path.join(src, 'autofps_trace.json'), 'utf8')).v === real.v);
     const m1 = fs.statSync(path.join(dst, 'autofps_trace.json')).mtimeMs;
     require('../perf/native/backfill_phases.js').runBackfill(tmp, []);
     T('runs once: a second pass leaves it alone', fs.statSync(path.join(dst, 'autofps_trace.json')).mtimeMs === m1);
