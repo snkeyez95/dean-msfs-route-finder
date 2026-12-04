@@ -5,12 +5,30 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 169a96fe-eac5-4a96-b021-e23e74773bc5
-  modified: 2026-12-04T21:34:36.306Z
+  modified: 2026-12-04T21:36:16.686Z
 ---
 
 Dean 2026-12-04: use the Sim Profiles experiments to MAP each settings lever and learn from it, not just to find upgrades. For each lever, record: CPU or GPU, whether it moves frametime or FPS, whether it moves video memory, and how big the change was. Tests can go up or down ([[flight-review-experiment-suggestions]]).
 
 **Prior = the forum guide Dean shared 2026-08-30:** forums.flightsimulator.com/t/fs2024-graphics-settings-and-performance-guide-11-20-2024/667840. The author tested on an i9-9900K + RTX 3080 at 1440p, at uncapped FPS, so the guide's "% FPS" numbers are GPU-load hints, not frametime predictions for Dean's capped, CPU-bound, frame-generation rig (see the render-scaling row below).
+
+**Second prior, the 2026 overview Dean shared 2026-12-04:** forums.flightsimulator.com/t/msfs-2024-graphic-settings-overview-in-2026/757241. It's by milesy1188, Feb 2026, on an i7-14700KF + RTX 5070 Ti 16GB, 4K Ultra, sim SU4, Fenix at KJFK, with no frame generation. Format per setting: FPS / CPU ms / GPU ms / VRAM / RAM / % change, then a visual-difference note, then "setting I'll choose". Biggest movers there:
+
+| Setting change | Measured effect |
+|---|---|
+| Raytraced shadows off | +12.4% FPS |
+| Displacement off | +9.7% FPS |
+| Windshield to Medium | +6.9% FPS |
+| Clouds High | +5% FPS |
+| Ambient occlusion to Medium | +3.7% FPS |
+| Cubemap reflections 196 | +3–4% FPS |
+| Textures Ultra → Medium | −2 GB VRAM |
+| Terrain LOD 400 → 100 | −2.7 GB VRAM |
+| Photogrammetry off | −1.8 GB VRAM |
+
+Buildings, shadow maps, contact shadows and OLOD showed roughly 0% change. One reply measured trees costing about 20 FPS over dense forest, against the author's 5%; scenery matters.
+
+**Goal Dean set:** once the experiments are done, produce an overview in that same shape for HIS rig, measured from his real flights.
 
 **Rig context:** 30 fps target, FSR frame generation to 60. ~55–60% of frames are CPU-bound. GPU busy is ~11.5 ms of a 33 ms frame. AutoFPS owns TLOD and OLOD (50/200), so profiles never test those.
 
