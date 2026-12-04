@@ -28,3 +28,4 @@
 - [Sim Profile experiments](sim_profile_experiments.md) — v6.37.0 model: frozen Baseline · ABRP Suggested (proven adds) · Experimental + "flies next" dot; hand tests as an ABRP-PROFILE file in ABRP's inbox folder (only when Dean says queue it), paste is fallback
 - [Flight-review experiment suggestions](flight_review_experiment_suggestions.md) — each "new flight" review: suggest an experiment only on real evidence, one at a time, never while one is active; silence when nothing
 - [ABRP declutter catalog](abrp_declutter_catalog.md) — running list of unused/cluttered areas Dean flags; catalog only, no action until he asks for the debrief
+- [Settings lever map](settings_lever_map.md) — per-lever map: Aug-30 forum guide numbers vs Dean's measured tests (CPU/GPU, frametime, VRAM, size); update after every test; unmapped levers listed
