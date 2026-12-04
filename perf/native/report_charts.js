@@ -213,6 +213,23 @@ function chartVramSeries(sessionDir, totalMin){
   return out.length ? out : null;
 }
 
+// v6.39.0: GPU core temperature (°C) and effective CPU clock (MHz) from telemetry — same windowing.
+function chartGpuTempSeries(sessionDir, totalMin){ return _telField(sessionDir, totalMin, 'gpu_temp_c'); }
+function chartCpuMhzSeries(sessionDir, totalMin){ return _telField(sessionDir, totalMin, 'cpu_mhz'); }
+function _telField(sessionDir, totalMin, key){
+  const tel = readTelemetry(sessionDir);
+  if(!tel) return null;
+  const out = [];
+  for(const r of tel){
+    const v = r[key];
+    if(v == null || v <= 0) continue;
+    const x = (r.wall_ms - HEAD_TRIM_S * 1000.0) / 60000.0;
+    if(!inChartWindow(x, totalMin)) continue;
+    out.push([pyRound(x, 4), Math.trunc(v)]);
+  }
+  return out.length ? out : null;
+}
+
 // v6.13.11: busiest-core load (%) from the AutoFPS trace sidecar's 6th field (Dom — the bottleneck
 // core, e.g. 73% on core #0). AutoFPS flights only, and only when the trace was built by v2+ of the
 // parser (older sidecars have a 5-field tuple → no CPU line). Same window as chartTlodSeries.
@@ -249,7 +266,8 @@ function readTelemetry(sessionDir){
     out.push({ wall_ms: num(row, 'wall_ms'), phase: row['phase'] || '', alt_ft: num(row, 'alt_ft'),
       vram_mb: num(row, 'vram_mb'), sys_ram_pct: num(row, 'sys_ram_pct'), sys_cpu_pct: num(row, 'sys_cpu_pct'),
       top_proc: row['top_proc'] || '', top_proc_cpu: num(row, 'top_proc_cpu'), gspeed_kt: num(row, 'gspeed_kt'),
-      vatsim_traffic: num(row, 'vatsim_traffic'), fg_proc: row['fg_proc'] || '' });   // v6.38.0
+      vatsim_traffic: num(row, 'vatsim_traffic'), fg_proc: row['fg_proc'] || '',   // v6.38.0
+      gpu_temp_c: num(row, 'gpu_temp_c'), cpu_mhz: num(row, 'cpu_mhz') });         // v6.39.0
   }
   const filtered = out.filter(r => r.wall_ms !== null);
   filtered.sort((a, b) => a.wall_ms - b.wall_ms);
@@ -270,4 +288,4 @@ function chartAltitudeSeries(sessionDir, totalMin){
   return out.length ? out : null;
 }
 
-module.exports = { readChronological, svgPerfLine, chartFrametimeSeries, rollingMeanSeries, varianceBins, phaseBarsHtml, displayRoute, readTelemetry, chartAltitudeSeries, chartTlodSeries, chartTrafficSeries, chartVramSeries, chartDomSeries, chartHeadSeries, fmt };
+module.exports = { readChronological, svgPerfLine, chartFrametimeSeries, rollingMeanSeries, varianceBins, phaseBarsHtml, displayRoute, readTelemetry, chartAltitudeSeries, chartTlodSeries, chartTrafficSeries, chartVramSeries, chartDomSeries, chartHeadSeries, chartGpuTempSeries, chartCpuMhzSeries, fmt };

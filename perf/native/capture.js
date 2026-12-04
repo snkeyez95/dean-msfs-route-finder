@@ -305,6 +305,10 @@ async function runAutoCapture(opts) {
       (() => { const c = trafficCount(trafficPilots, lat, lon); return c != null ? c : ''; })(),   // v6.11.0: pilots within 40nm
       ...(() => { const u = udp.latest(); return u ? [u.total, u.top] : ['', '']; })(),   // v6.25.0: udp_total, udp_top
       focus.latest() || '',                                                              // v6.38.0: fg_proc
+      ...(() => { const th = vram.latestThermal ? vram.latestThermal() : {}; const mhz = telem.latestCpuMhz ? telem.latestCpuMhz() : null;
+        return [th.tempC != null ? th.tempC : '',                                          // v6.39.0: gpu_temp_c
+                th.throttle != null ? '0x' + th.throttle.toString(16) : '',                // v6.39.0: gpu_throttle
+                mhz != null ? mhz : '']; })(),                                             // v6.39.0: cpu_mhz
     ]);
   }, 1000);
 

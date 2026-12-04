@@ -6,6 +6,8 @@
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const { pyRound } = require('./stats.js');
+// v6.39.0: GPU temperature + why the card is holding its clocks back (power cap / heat), same stream.
+const EXT_QUERY = 'memory.used,utilization.gpu,temperature.gpu,clocks_throttle_reasons.active';
 
 function nvidiaSmi() {
   const sys = process.env.SystemRoot || 'C:\\Windows';
@@ -18,6 +20,9 @@ class VramSampler {
     this.interval = intervalMs;
     this.samples = [];          // memory.used in MiB, one per tick
     this.utilPct = null;        // v6.12.0: latest utilization.gpu % (free extra column, live-strip only)
+    this.tempC = null;          // v6.39.0: latest GPU core temperature (°C)
+    this.throttle = null;       // v6.39.0: latest clocks_throttle_reasons.active bitmask (int)
+    this._ext = false;          // v6.39.0: does this driver accept the temp + throttle fields?
     this.totalMb = null;
     this.available = false;
     this._proc = null;
@@ -29,6 +34,16 @@ class VramSampler {
       const total = parseInt((r.stdout || '').trim().split(/\r?\n/)[0], 10);
       if (Number.isFinite(total)) { this.totalMb = total; this.available = true; }
     } catch (_) { this.available = false; }
+    // v6.39.0: an unknown field makes nvidia-smi reject the WHOLE query, which would cost the VRAM
+    // line too — so probe the extended query once and only use it when it answers cleanly.
+    if (this.available) {
+      try {
+        const r = spawnSync(this._exe, ['--query-gpu=' + EXT_QUERY, '--format=csv,noheader,nounits'],
+          { encoding: 'utf8', timeout: 8000, windowsHide: true });
+        const p = (r.stdout || '').trim().split(/\r?\n/)[0].split(',');
+        this._ext = r.status === 0 && p.length === 4 && Number.isFinite(parseInt(p[0], 10));
+      } catch (_) { this._ext = false; }
+    }
   }
 
   start() {
@@ -36,7 +51,7 @@ class VramSampler {
     // v6.12.0: utilization.gpu added to the SAME query (free column, no extra process) — feeds the
     // live overlay perf strip. summarize() reads only the memory samples, so its output is unchanged.
     this._proc = spawn(this._exe,
-      ['--query-gpu=memory.used,utilization.gpu', '--format=csv,noheader,nounits', '--loop-ms=' + this.interval],
+      ['--query-gpu=' + (this._ext ? EXT_QUERY : 'memory.used,utilization.gpu'), '--format=csv,noheader,nounits', '--loop-ms=' + this.interval],
       { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });   // stderr ignored: an unread pipe can wedge the child
     this._proc.stdout.on('data', (d) => {
       this._buf += d.toString();
@@ -48,6 +63,10 @@ class VramSampler {
         const v = parseInt(parts[0], 10);
         if (Number.isFinite(v)) this.samples.push(v);
         if (parts.length > 1) { const u = parseInt(parts[1], 10); if (Number.isFinite(u)) this.utilPct = u; }
+        if (parts.length > 3) {   // v6.39.0: temperature.gpu, clocks_throttle_reasons.active (hex)
+          const tc = parseInt(parts[2], 10); this.tempC = Number.isFinite(tc) ? tc : null;
+          const th = parseInt(String(parts[3]).trim(), 16); this.throttle = Number.isFinite(th) ? th : null;
+        }
       }
     });
     this._proc.on('error', () => {});   // if it dies, we just have fewer samples (summarize handles it)
@@ -55,6 +74,7 @@ class VramSampler {
 
   latest() { return this.samples.length ? this.samples[this.samples.length - 1] : null; }
   latestUtil() { return this.utilPct; }   // GPU core utilization % (null until the first sample)
+  latestThermal() { return { tempC: this.tempC, throttle: this.throttle }; }   // v6.39.0
 
   stop() {
     if (this._proc) { try { this._proc.kill(); } catch (_) {} this._proc = null; }
@@ -73,4 +93,4 @@ class VramSampler {
   }
 }
 
-module.exports = { VramSampler, nvidiaSmi };
+module.exports = { VramSampler, nvidiaSmi, EXT_QUERY };

@@ -116,6 +116,8 @@ function buildReport(sessionId, settings, stats, vram, ftInOrder, sortedFt, sess
   const vramPoints = RC.chartVramSeries(sessionDir, totalMin);
   const domPoints = RC.chartDomSeries(sessionDir, totalMin);
   const headPoints = RC.chartHeadSeries(sessionDir, totalMin);   // v6.38.2: AutoFPS headroom %
+  const gtempPoints = RC.chartGpuTempSeries(sessionDir, totalMin);   // v6.39.0: GPU °C
+  const cmhzPoints = RC.chartCpuMhzSeries(sessionDir, totalMin);     // v6.39.0: CPU clock MHz
   let overCount = 0; for(const v of chartFt) if(v > 100.0) overCount++;
   let overMax = g(stats, 'max_ft_ms');
   if(overMax == null) { overMax = 0.0; for(const v of ftInOrder) if(v > overMax) overMax = v; }
@@ -140,6 +142,8 @@ function buildReport(sessionId, settings, stats, vram, ftInOrder, sortedFt, sess
     cpu_kind: (afTrace && afTrace.cpu_src) || 'dom',   // v6.38.1: 'main' = sim main-thread load (AutoFPS test16+)
     head: headPoints ? headPoints.map(([x, d]) => [x, PInt(d)]) : null,
     head_src: (afTrace && afTrace.head_src) || null,
+    gpu_temp: gtempPoints ? gtempPoints.map(([x, d]) => [x, PInt(d)]) : null,
+    cpu_mhz: cmhzPoints ? cmhzPoints.map(([x, d]) => [x, PInt(d)]) : null,
     tlod_stats: (afTrace && afTrace.stats) ? afTrace.stats : null });
   const phaseHtml = RC.phaseBarsHtml(g(stats, 'phases'), {
     dep_icao: g(settings, 'dep_icao'), arr_icao: g(settings, 'arr_icao'),

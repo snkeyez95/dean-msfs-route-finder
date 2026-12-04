@@ -69,9 +69,12 @@ console.log('\nwiring:');
 {
   const cols = (engSrc.match(/const TELEMETRY_COLUMNS = \[([^\]]+)\]/) || [])[1].split(',').map(s => s.trim().replace(/'/g, ''));
   // v6.38.0: fg_proc (window in front) is appended after the udp pair
-  T('telemetry columns end with udp_total, udp_top, fg_proc', cols.slice(-3).join() === 'udp_total,udp_top,fg_proc');
-  const push = capSrc.slice(capSrc.indexOf('telemetryRows.push(['), capSrc.indexOf(']);', capSrc.indexOf('telemetryRows.push([')));
-  T('capture row pushes the udp cells, then fg_proc LAST (lockstep with the column list)', /vatsim_traffic|pilots within 40nm/.test(push) && /udp_total, udp_top\s*\n\s*focus\.latest\(\) \|\| '',\s*\/\/ v6\.38\.0: fg_proc\s*$/.test(push.trim()), push.trim().slice(-160));
+  // v6.39.0: gpu_temp_c, gpu_throttle, cpu_mhz follow fg_proc
+  T('telemetry columns: udp_total, udp_top, fg_proc, then the v6.39.0 thermal trio', cols.slice(-6).join() === 'udp_total,udp_top,fg_proc,gpu_temp_c,gpu_throttle,cpu_mhz', cols.slice(-6).join());
+  const push = capSrc.slice(capSrc.indexOf('telemetryRows.push(['), capSrc.indexOf('    ]);', capSrc.indexOf('telemetryRows.push([')));
+  T('capture row pushes udp, fg_proc, then gpu_temp_c / gpu_throttle / cpu_mhz LAST (lockstep with the column list)',
+    /vatsim_traffic|pilots within 40nm/.test(push) && /udp_total, udp_top\s*\n\s*focus\.latest\(\) \|\| '',\s*\/\/ v6\.38\.0: fg_proc/.test(push) &&
+    /gpu_temp_c[\s\S]*gpu_throttle[\s\S]*cpu_mhz\s*$/.test(push.trim()), push.trim().slice(-200));
   T('sampler is async (execFile), never spawnSync inside the 1 Hz tick', /netstatAsync/.test(fs.readFileSync(path.join(ROOT, 'perf/native/udp_ports.js'), 'utf8')) && /new UdpSampler\(15000\)\.start\(\)/.test(capSrc));
   T('sampler stopped at capture end + samples handed to fileSession', /udp\.stop\(\)/.test(capSrc) && /udpSamples: udp\.samples/.test(capSrc));
   T('fileSession writes settings.udp + index flag', /settings\.udp = u/.test(engSrc) && /udp_exhaustion:/.test(engSrc));

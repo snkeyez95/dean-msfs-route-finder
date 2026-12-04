@@ -54,7 +54,8 @@ console.log('the window rule:');
   T('a single shared inChartWindow helper defines the rule',
     /const inChartWindow = \(x, totalMin\) => x >= 0 && x <= totalMin;/.test(chartsSrc));
   const guards = (chartsSrc.match(/if\(!inChartWindow\(x, totalMin\)\) continue;/g) || []).length;
-  T('all 5 telemetry/trace series use it (alt, tlod, traffic, vram, dom)', guards === 5, guards + ' guarded');
+  // v6.39.0: + _telField (GPU temp / CPU clock share one guarded helper)
+  T('all 6 telemetry/trace helpers use it (alt, tlod, traffic, vram, trace fields, telemetry fields)', guards === 6, guards + ' guarded');
 }
 
 // ── 2. no series may be drawn past the frametime end ───────────────────────

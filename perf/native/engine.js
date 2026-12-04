@@ -27,7 +27,9 @@ const HEAD_TRIM_S = 5;
 // 15s (udp_ports.js) — the port-exhaustion watch; blank until the first sample lands.
 // fg_proc (v6.38.0) = process name of the window in front (focus.js) — tells a real freeze from time
 // spent in another app. Blank on flights before v6.38.0 and if the helper couldn't start.
-const TELEMETRY_COLUMNS = ['wall_ms', 'phase', 'alt_ft', 'vram_mb', 'sys_ram_pct', 'sys_cpu_pct', 'top_proc', 'top_proc_cpu', 'gspeed_kt', 'vatsim_traffic', 'udp_total', 'udp_top', 'fg_proc'];
+// gpu_temp_c / gpu_throttle / cpu_mhz (v6.39.0) = GPU core °C, nvidia-smi throttle-reason bitmask (hex),
+// and effective CPU clock (MHz) — thermal.js summarizes them. Blank before v6.39.0 / when unavailable.
+const TELEMETRY_COLUMNS = ['wall_ms', 'phase', 'alt_ft', 'vram_mb', 'sys_ram_pct', 'sys_cpu_pct', 'top_proc', 'top_proc_cpu', 'gspeed_kt', 'vatsim_traffic', 'udp_total', 'udp_top', 'fg_proc', 'gpu_temp_c', 'gpu_throttle', 'cpu_mhz'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const p2 = n => String(n).padStart(2, '0');
 
@@ -112,6 +114,11 @@ function fileSession(opts) {
     const ev = recordingWallStart ? udpPorts.exhaustionEvents(recordingWallStart, Date.now() / 1000) : [];
     const u = udpPorts.summarize(udpSamples, ev, recordingWallStart);
     if (u) settings.udp = u;
+  } catch (_) {}
+  // v6.39.0: GPU temperature / throttle + CPU clock summary → summary.settings.thermal (+ debrief line)
+  try {
+    const th = require('./thermal.js').summarize(telemetryRows, TELEMETRY_COLUMNS);
+    if (th) settings.thermal = th;
   } catch (_) {}
   const now = startedAt || new Date();
   const tlodStr = settings.tlod != null ? 'TLOD' + settings.tlod : 'TLODna';

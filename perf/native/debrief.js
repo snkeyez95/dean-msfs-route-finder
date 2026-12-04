@@ -152,6 +152,9 @@ function buildDebrief(opts) {
   // 7. v6.38.0 — real freezes (sim in front, ≥1 s) and time spent in another app
   for (const l of require('./focus.js').debriefLines(stats.focus)) lines.push(l);
 
+  // 8. v6.39.0 — GPU temperature / CPU clock (info line; flagged only when a chip slowed itself down)
+  for (const l of require('./thermal.js').debriefLines(settings.thermal)) lines.push(l);
+
   return { word: GRADE_WORD[grade], color: GRADE_COL[grade], grade, headSub, rank, autofps: af, lines };
 }
 

@@ -26,6 +26,9 @@
     var cpuData=(CHART.cpu&&CHART.cpu.length)?CHART.cpu.map(function(p){return {x:p[0],y:p[1]};}):null;
     // v6.38.2: AutoFPS headroom % (lowest per 10 s) — how close the GPU (or a CPU thread) is to maxed out.
     var headData=(CHART.head&&CHART.head.length)?CHART.head.map(function(p){return {x:p[0],y:p[1]};}):null;
+    // v6.39.0: GPU core temperature (°C, on the 0–100 yCpu axis) + effective CPU clock (MHz, own axis).
+    var gtempData=(CHART.gpu_temp&&CHART.gpu_temp.length)?CHART.gpu_temp.map(function(p){return {x:p[0],y:p[1]};}):null;
+    var cmhzData=(CHART.cpu_mhz&&CHART.cpu_mhz.length)?CHART.cpu_mhz.map(function(p){return {x:p[0],y:p[1]};}):null;
     // Colour-blind-safe (Dean is red-green colorblind): the line MUST NOT use --vram — that theme var
     // is AMBER (#e8a13a, the metrics-panel VRAM bar), and amber-vs-green is the classic deutan
     // confusable pair (this is exactly what bit us in v6.13.11/12). Dedicated var, blue-violet default:
@@ -33,6 +36,8 @@
     var vramCol=function(){return css('--vram-line','#6a7dff');};   // blue-violet
     var cpuCol=function(){return css('--cpu','#2fb6a8');};     // teal
     var headCol=function(){return css('--head','#d65ac8');};   // magenta (distinct from teal/blue-violet/green for deutan)
+    var gtempCol=function(){return css('--gtemp','#ff8a65');}; // coral (v6.39.0) — named on its chip, never colour alone
+    var cmhzCol=function(){return css('--cmhz','#5ec8ff');};   // sky blue (v6.39.0)
     var c=colors();
     var datasets=[];
     if(altData){datasets.push({label:'Altitude',data:altData,yAxisID:'yAlt',
@@ -48,6 +53,10 @@
       borderColor:cpuCol(),borderWidth:1.2,pointRadius:0,fill:false,tension:0.25,order:3,spanGaps:true});}
     if(headData){datasets.push({label:'Headroom',data:headData,yAxisID:'yCpu',hidden:true,
       borderColor:headCol(),borderWidth:1.2,pointRadius:0,fill:false,tension:0.25,order:3,spanGaps:true});}
+    if(gtempData){datasets.push({label:'GPU temp',data:gtempData,yAxisID:'yCpu',hidden:true,
+      borderColor:gtempCol(),borderWidth:1.2,pointRadius:0,fill:false,tension:0.25,order:3,spanGaps:true});}
+    if(cmhzData){datasets.push({label:'CPU clock',data:cmhzData,yAxisID:'yClk',hidden:true,
+      borderColor:cmhzCol(),borderWidth:1.2,pointRadius:0,fill:false,tension:0.25,order:3,spanGaps:true});}
     datasets.push({label:'Frametime',data:buildMs(),yAxisID:'yMs',
       borderColor:c.line,borderWidth:1,pointRadius:0,fill:false,tension:0,order:1});
     datasets.push({label:'Moving average',data:mavgData,yAxisID:'yMs',
@@ -120,6 +129,8 @@
         add('VRAM','yVram',vramCol);
         add('Busiest core','yCpu',cpuCol);
         add('Headroom','yCpu',headCol);
+        add('GPU temp','yCpu',gtempCol);
+        add('CPU clock','yClk',cmhzCol);
         add('Traffic','yTraf',function(){return colors().bad;});
       } else { add('Moving average','y',function(){return colors().amber;}); }
       return out;}
@@ -151,6 +162,8 @@
       var vr=nearestAt(vramData,HOVER.x); if(vr!=null)rows.push({t:'VRAM   '+Math.round(vr).toLocaleString()+' MB',col:vramCol()});
       var cp=nearestAt(cpuData,HOVER.x); if(cp!=null)rows.push({t:(CHART.cpu_kind==='main'?'Main thread   ':'Busiest core   ')+Math.round(cp)+'%',col:cpuCol()});
       var hd=nearestAt(headData,HOVER.x); if(hd!=null)rows.push({t:(CHART.head_src==='GPU'?'GPU headroom   ':'Headroom   ')+Math.round(hd)+'%',col:headCol()});
+      var gt=nearestAt(gtempData,HOVER.x); if(gt!=null)rows.push({t:'GPU temp   '+Math.round(gt)+'°C',col:gtempCol()});
+      var cm=nearestAt(cmhzData,HOVER.x); if(cm!=null)rows.push({t:'CPU clock   '+(cm/1000).toFixed(2)+' GHz',col:cmhzCol()});
       x.save();x.font='12px sans-serif';var w=0;
       rows.forEach(function(r){x.font=(r.bold?'bold ':'')+'12px sans-serif';w=Math.max(w,x.measureText(r.t).width);});
       var padX=11,padY=8,lh=16.5,bw=w+padX*2,bh=rows.length*lh+padY*2;
@@ -196,6 +209,9 @@
             max:vramData?Math.max.apply(null,vramData.map(function(p){return p.y;}))*1.12:12288,
             grid:{drawOnChartArea:false}},
           yCpu:{type:'linear',position:'right',display:false,min:0,max:100,
+            grid:{drawOnChartArea:false}},
+          yClk:{type:'linear',position:'right',display:false,min:0,
+            max:cmhzData?Math.max.apply(null,cmhzData.map(function(p){return p.y;}))*1.12:6000,
             grid:{drawOnChartArea:false}}},
         plugins:{legend:{display:false},
           decimation:{enabled:true,algorithm:'lttb',samples:1500},
@@ -239,7 +255,12 @@
       if(d.label==='Frametime')return cc.line; if(d.label==='Avg FPS')return cc.target;
       if(d.label==='Moving average')return cc.amber; if(d.label==='TLOD')return cc.target;
       if(d.label==='Traffic')return cc.bad; if(d.label==='Altitude')return cc.faint;
-      if(d.label==='VRAM')return vramCol(); if(d.label==='Busiest core')return cpuCol(); if(d.label==='Headroom')return headCol(); return cc.text;}
+      if(d.label==='VRAM')return vramCol(); if(d.label==='Busiest core')return cpuCol(); if(d.label==='Headroom')return headCol();
+      if(d.label==='GPU temp')return gtempCol(); if(d.label==='CPU clock')return cmhzCol(); return cc.text;}
+    var _gtStat=(function(){if(!gtempData||!gtempData.length)return null;var mx=0,su=0;
+      for(var i=0;i<gtempData.length;i++){var v=gtempData[i].y;if(v>mx)mx=v;su+=v;}return{max:mx,avg:su/gtempData.length};})();
+    var _ckStat=(function(){if(!cmhzData||!cmhzData.length)return null;var s=cmhzData.map(function(p){return p.y;}).sort(function(a,b){return a-b;});
+      return{med:s[Math.floor(s.length/2)],low:s[Math.floor(s.length*0.05)]};})();
     function chipName(d){
       if(d.label==='Frametime')return unit==='fps'?'FPS':'Frame time';
       if(d.label==='TLOD')return _tlodStat
@@ -251,15 +272,20 @@
       if(d.label==='Headroom')return CHART.head_src==='GPU'?'GPU headroom (AutoFPS)':'Headroom (AutoFPS)';
       if(d.label==='VRAM')return _vramStat
         ?('VRAM (avg '+_mb(_vramStat.avg)+' · peak '+_mb(_vramStat.peak)+' MB)'):'VRAM';
+      if(d.label==='GPU temp')return _gtStat?('GPU temp (avg '+Math.round(_gtStat.avg)+' · peak '+Math.round(_gtStat.max)+'°C)'):'GPU temp';
+      if(d.label==='CPU clock')return _ckStat?('CPU clock ('+(_ckStat.med/1000).toFixed(2)+' GHz typical · low '+(_ckStat.low/1000).toFixed(2)+')'):'CPU clock';
       return d.label;}
     // First run (no saved key) → the two new lines start hidden; everything else shown. After any
     // toggle the saved list is authoritative for EVERY series (so a line you turn ON stays on too).
     // v6.38.2: Headroom is new — start it hidden once even for a saved list that predates it.
     function seriesHidden(){try{var v=localStorage.getItem('cfxSeriesHidden');
-      if(v==null)return ['VRAM','Busiest core','Headroom'];
+      if(v==null)return ['VRAM','Busiest core','Headroom','GPU temp','CPU clock'];
       var l=JSON.parse(v)||[];
       if(!localStorage.getItem('cfxHeadSeen')){localStorage.setItem('cfxHeadSeen','1');if(l.indexOf('Headroom')<0){l.push('Headroom');localStorage.setItem('cfxSeriesHidden',JSON.stringify(l));}}
-      return l;}catch(e){return ['VRAM','Busiest core','Headroom'];}}
+      // v6.39.0: the temperature + clock lines are new — start them hidden once in an older saved list
+      if(!localStorage.getItem('cfxThermSeen')){localStorage.setItem('cfxThermSeen','1');
+        ['GPU temp','CPU clock'].forEach(function(n){if(l.indexOf(n)<0)l.push(n);});localStorage.setItem('cfxSeriesHidden',JSON.stringify(l));}
+      return l;}catch(e){return ['VRAM','Busiest core','Headroom','GPU temp','CPU clock'];}}
     function renderLegend(){var el=document.getElementById('chartLegend');if(!el)return;
       var h='';
       chart.data.datasets.forEach(function(d){
@@ -421,6 +447,8 @@
         else if(d.label==='VRAM')d.borderColor=vramCol();
         else if(d.label==='Busiest core')d.borderColor=cpuCol();
         else if(d.label==='Headroom')d.borderColor=headCol();
+        else if(d.label==='GPU temp')d.borderColor=gtempCol();
+        else if(d.label==='CPU clock')d.borderColor=cmhzCol();
         else d.borderColor=cc.faint;});
       ['x','yMs','yAlt'].forEach(function(k){var s=chart.options.scales[k];if(!s)return;
         if(s.grid&&s.grid.color)s.grid.color=cc.grid;

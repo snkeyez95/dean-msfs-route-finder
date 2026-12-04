@@ -59,6 +59,17 @@ analyzing that data well - comparative, quantitative, and to the point.
   dropped every frame of 1 s or more. So `max_ft_ms`, P99, `perceptible_count` and the report chart
   never include freezes; a flight can read "smooth" and still have frozen for seconds. To see them,
   read the raw `frametimes.csv` (`MsBetweenPresents` ≥ 1000, timed by `TimeInMs`).
+  - From v6.39.0, `telemetry.csv` also has:
+    - `gpu_temp_c`: GPU core °C;
+    - `gpu_throttle`: the nvidia-smi throttle-reason bitmask, in hex. `0x4` = power cap, which is
+      routine under load. `0x20`/`0x40`/`0x8`/`0x80` = heat or hardware slowdown, which is the one
+      that matters;
+    - `cpu_mhz`: effective CPU clock.
+
+    `summary.settings.thermal` summarizes them: `gpu_temp_max/avg`, `gpu_power_limited_s`,
+    `gpu_heat_limited_s`, `cpu_mhz_med/p05` (on loaded seconds), and `cpu_sag_s` (loaded seconds
+    below 85% of normal). Use it when a stutter cluster might be a chip slowing itself down. Blank
+    on older flights.
   - From v6.38.0, `telemetry.csv` has `fg_proc`: the process whose window was in front, once a
     second (blank on older flights). `top_proc` is NOT that: it's the busiest other process, so never
     infer "he alt-tabbed" from `top_proc`. I did that on 2026-12-01 and was wrong.

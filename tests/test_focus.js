@@ -74,7 +74,7 @@ if (replay) {
       simVersion: replay.summary.sim_version, sessionsDir: sessions });
     const sj = JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8'));
     const idx = JSON.parse(fs.readFileSync(path.join(sessions, 'index.json'), 'utf8')).sessions[0];
-    T('telemetry.csv gains the fg_proc column', /,fg_proc\s*$/.test(fs.readFileSync(path.join(dir, 'telemetry.csv'), 'utf8').split(/\r?\n/)[0]));
+    T('telemetry.csv gains the fg_proc column', /,fg_proc(,|\s*$)/.test(fs.readFileSync(path.join(dir, 'telemetry.csv'), 'utf8').split(/\r?\n/)[0]));
     T('summary lists the ' + sj.smoothness.freeze_count + ' freezes and keeps felt stutters at the sim-in-front count', sj.smoothness.freeze_count >= 7 && sj.smoothness.perceptible_count === sj.smoothness.focus.perceptible_focus, [sj.smoothness.freeze_count, sj.smoothness.perceptible_count, sj.smoothness.perceptible_raw]);
     T('index entry carries freeze_count + the felt count (Sim Profiles and Compare read these)', idx.freeze_count === sj.smoothness.freeze_count && idx.perceptible_count === sj.smoothness.perceptible_count);
     const rep = fs.readFileSync(path.join(dir, 'report.html'), 'utf8');

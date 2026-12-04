@@ -31,6 +31,9 @@ class TelemetrySampler {
     this._cpuCol = -1;
     this._memCol = -1;
     this._idleCol = -1;         // \Process(Idle)\% Processor Time — the sys-cpu FALLBACK source
+    this._perfCol = -1;         // v6.39.0: \Processor Information(_Total)\% Processor Performance
+    this._freqCol = -1;         // v6.39.0: \Processor Information(_Total)\Processor Frequency (base MHz)
+    this._cpuMhz = null;
     this._warnedNoCpu = false;
     this._warnedBadMem = false;
     this._log = typeof log === 'function' ? log : (() => {});
@@ -44,7 +47,11 @@ class TelemetrySampler {
     if (this._proc) return;
     const proc = this._proc = spawn('typeperf',
       ['\\Process(*)\\% Processor Time', '\\Processor(_Total)\\% Processor Time',
-       '\\Memory\\Available MBytes', '-si', '1'],
+       '\\Memory\\Available MBytes',
+       // v6.39.0: effective CPU clock = % Processor Performance × base Processor Frequency / 100.
+       // Missing counters are simply omitted from typeperf's header, so this can't break the rest.
+       '\\Processor Information(_Total)\\% Processor Performance',
+       '\\Processor Information(_Total)\\Processor Frequency', '-si', '1'],
       { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });   // stderr ignored: an unread pipe can wedge the child
     proc.stdout.on('data', (d) => {
       if (this._proc !== proc) return;               // output from a typeperf we already restarted away from
@@ -66,6 +73,7 @@ class TelemetrySampler {
     const old = this._proc; this._proc = null;
     try { if (old) old.kill(); } catch (_) {}
     this._buf = ''; this._procCols = null; this._cpuCol = -1; this._memCol = -1; this._idleCol = -1;
+    this._perfCol = -1; this._freqCol = -1; this._cpuMhz = null;
     this._deadStreak = 0;
     this.start();
   }
@@ -88,6 +96,8 @@ class TelemetrySampler {
         }
         else if (/\\Processor\(_Total\)\\% Processor Time/i.test(c)) this._cpuCol = i;
         else if (/\\Memory\\Available MBytes/i.test(c)) this._memCol = i;
+        else if (/\\Processor Information\(_Total\)\\% Processor Performance/i.test(c)) this._perfCol = i;
+        else if (/\\Processor Information\(_Total\)\\Processor Frequency/i.test(c)) this._freqCol = i;
       }
       // Windows can transiently disable the Processor counter library at typeperf launch (self-heals
       // next session); typeperf then silently omits \Processor(_Total) from the header while the
@@ -108,7 +118,12 @@ class TelemetrySampler {
     else if (this._idleCol >= 0 && val(this._idleCol) != null) {   // fallback: 100 − idle-fraction
       sysCpu = Math.round(Math.max(0, Math.min(100, 100 - val(this._idleCol) / this.ncpu)) * 10) / 10;
     }
-    const dead = sysCpu == null || sysCpu < CPU_DEAD_PCT;   // impossible while MSFS runs → the counters are dead
+    const dead = sysCpu == null || sysCpu < CPU_DEAD_PCT;
+    // v6.39.0: effective clock. Blank when either counter is missing or reads 0 (never a fake 0 MHz).
+    if (this._perfCol >= 0 && this._freqCol >= 0) {
+      const pf = val(this._perfCol), fq = val(this._freqCol);
+      this._cpuMhz = (pf != null && fq != null && pf > 0 && fq > 0) ? Math.round(pf * fq / 100) : null;
+    }   // impossible while MSFS runs → the counters are dead
     let sysRam = null;
     if (this._memCol >= 0 && this.totalMemMb) {
       // Guard the stuck-100% bug (Dean 2026-10-05): a transient/disabled \Memory\Available MBytes counter
@@ -142,6 +157,7 @@ class TelemetrySampler {
   }
 
   latest() { return this._latest.slice(); }   // [sys_cpu, sys_ram, top_proc, top_proc_cpu]
+  latestCpuMhz() { return this._cpuMhz; }     // v6.39.0: effective CPU clock (MHz), null if unknown
   stop() { if (this._proc) { try { this._proc.kill(); } catch (_) {} this._proc = null; } }
 }
 
