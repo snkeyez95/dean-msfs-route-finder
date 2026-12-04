@@ -58,6 +58,8 @@ Buildings, shadow maps, contact shadows and OLOD showed roughly 0% change. One r
 
 **In progress:** Displacement mapping On→Off, queued 2026-12-04 through the inbox (step-down mapping test, 3 flights). Guides predict: 2024 CPU −4% / GPU −8.5%; 2026 +9.7% FPS. My prediction: GPU busy −0.5 to −1 ms, smoothness within noise unless the CPU side matters.
 
+**What Dean can see (2026-12-04):** stutters, pixelated or blocky clouds, and shimmering. He can't pick out small detail changes. So a setting whose only payoff is fine detail is a good step-down candidate, and anything touching clouds (volumetric clouds quality) or shimmering (anti-aliasing, render scale, sharpening) is visually protected.
+
 **How to apply:**
 - Use both guides in three ways. (a) Each test states their predicted cost as the hypothesis, and the verdict says whether Dean's rig agreed. (b) Order the queue by their predicted size, biggest first. (c) Where the two guides disagree (trees 5% vs ~20 FPS in forest; raytraced shadows 8% vs 12%; buildings ~4% vs 0%), that lever is worth testing on Dean's own flights.
 - After every finished test, add its measured row here.
