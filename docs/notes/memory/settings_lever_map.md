@@ -56,7 +56,7 @@ Buildings, shadow maps, contact shadows and OLOD showed roughly 0% change. One r
 - Water waves (High; GPU −8%).
 - Cubemap reflections (192; ~3%).
 
-**In progress:** Displacement mapping On→Off, queued 2026-12-04 through the inbox (step-down mapping test, 3 flights). Guides predict: 2024 CPU −4% / GPU −8.5%; 2026 +9.7% FPS. My prediction: GPU busy −0.5 to −1 ms, smoothness within noise unless the CPU side matters.
+**In progress:** Displacement mapping On→Off, queued 2026-12-04 through the inbox (step-down mapping test, 3 flights). Guides predict: 2024 CPU −4% / GPU −8.5%; 2026 +9.7% FPS. My prediction: GPU busy −0.5 to −1 ms, smoothness within noise unless the CPU side matters. Interim 2/3 (2026-12-09, KDFW-KTUL + CYUL-CYYZ): ABRP verdict COSTS on P99 (+0.97 ms vs base, σ 0.61) but airborne P99 stayed 17.6-17.7; the gap comes from long payware taxis (KDFW dep 23.3, CYYZ arr 23.0), not the lever. GPU busy −0.2 ms (noise), VRAM peak −1.4 pts, felt stutters within noise. Reading so far: displacement is ~free on this CPU-bound rig either way, so turning it off buys nothing; expect Drop.
 
 **What Dean can see (2026-12-04):** stutters, pixelated or blocky clouds, and shimmering. He can't pick out small detail changes. So a setting whose only payoff is fine detail is a good step-down candidate, and anything touching clouds (volumetric clouds quality) or shimmering (anti-aliasing, render scale, sharpening) is visually protected.
 
