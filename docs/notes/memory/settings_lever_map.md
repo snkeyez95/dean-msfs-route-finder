@@ -56,7 +56,7 @@ Buildings, shadow maps, contact shadows and OLOD showed roughly 0% change. One r
 - Water waves (High; GPU −8%).
 - Cubemap reflections (192; ~3%).
 
-**In progress:** Displacement mapping On→Off, queued 2026-12-04 through the inbox (step-down mapping test, 3 flights). Guides predict: 2024 CPU −4% / GPU −8.5%; 2026 +9.7% FPS. My prediction: GPU busy −0.5 to −1 ms, smoothness within noise unless the CPU side matters. Interim 2/3 (2026-12-09, KDFW-KTUL + CYUL-CYYZ): ABRP verdict COSTS on P99 (+0.97 ms vs base, σ 0.61) but airborne P99 stayed 17.6-17.7; the gap comes from long payware taxis (KDFW dep 23.3, CYYZ arr 23.0), not the lever. GPU busy −0.2 ms (noise), VRAM peak −1.4 pts, felt stutters within noise. Reading so far: displacement is ~free on this CPU-bound rig either way, so turning it off buys nothing; expect Drop.
+**Displacement mapping On→Off — DONE 2026-12-11 (3/3), verdict COSTS → recommend Drop (keep it On).** Final: P99 +1.75 ms vs base (σ 0.61), felt stutters within noise, GPU busy +0.19 ms (no saving), VRAM peak −1 pt. Guides predicted GPU −8.5%/+9.7% FPS; measured ≈0 on Dean's CPU-bound rig. The P99 gap is driven by payware taxis (KDFW dep 23.3, CYYZ arr 23.0, EGLL dep 25.6; airborne 17.6–17.7) and flight 3 was also confounded by sim 1.9.24→1.9.36 and AutoFPS 0.5.7.0→0.5.8.0-test1. Either way: turning it off buys nothing. Map entry: displacement = ~free, keep On.
 
 **What Dean can see (2026-12-04):** stutters, pixelated or blocky clouds, and shimmering. He can't pick out small detail changes. So a setting whose only payoff is fine detail is a good step-down candidate, and anything touching clouds (volumetric clouds quality) or shimmering (anti-aliasing, render scale, sharpening) is visually protected.
 
