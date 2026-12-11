@@ -65,3 +65,6 @@ Buildings, shadow maps, contact shadows and OLOD showed roughly 0% change. One r
 - After every finished test, add its measured row here.
 - When suggesting the next test, prefer an unmapped lever whose guide claim matters for Dean's bottleneck: CPU levers for smoothness, VRAM levers for headroom.
 - Say what the test is meant to learn, not only whether it might be an upgrade.
+
+**In progress (2026-12-11):** Glass cockpit refresh High→Medium (GlassCockpitsRefreshRate Quality 2→1), queued via inbox, 3 flights, base ABRP Suggested. Taxi-stutter test: taxi is main-thread limited (AutoFPS Limit Main 667 vs GPU 24 on EGLL-EDDV); ground traffic/services/parked/air traffic already Off in UserCfg.
+**SayIntentions AI traffic (NOT logged by ABRP — record by hand):** as of 2026-12-11 Commercial density 9, GA density 6, GA pattern 30%, Traffic+ density 9 (AI Expansion Pack). Dean holds these fixed during the glass-cockpit test to keep it clean; lowering them is the NEXT taxi lever to try (injected AI = sim objects = main-thread load at busy airports). Any SI slider change is a confound ABRP can't see.
