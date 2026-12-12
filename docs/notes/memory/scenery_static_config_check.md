@@ -55,7 +55,7 @@ lever. See [[dean_colorblind]] is unrelated; relevant perf context in the roadma
 
 **2026-11-14 per-airport disabled objects (Dean's rule: static aircraft + only items GSX Pro replaces). Scenery updates REVERT these — reapply after any update (Dean said: no ABRP feature for now):**
 - KDFW 1.0.4: statics, gse, gse_extra (inibuilds-scene\kdfw-scene-*.bgl)
-- KJFK 1.1.1: statics, gse
+- KJFK 1.1.1: statics, gse, gse-tugstows (tugs added 2026-12-12; gse-cargo + gse-snow kept ON, GSX does not replace them)
 - KORD 1.0.4 (re-applied 2026-12-12 after the 1.0.3→1.0.4 update reverted it): vdgs, gse (VDGS off because GSX Pro drives its own docking guidance)
 - KPSP 1.1.1: statics, gse
 - EGLL 1.1.1: GSE; T1 + T4 swapped to LowDetail (HD textures KEPT by Dean's choice — SD is the next lever if Heathrow VRAM stays tight)
