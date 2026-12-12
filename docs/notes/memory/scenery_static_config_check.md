@@ -61,6 +61,7 @@ lever. See [[dean_colorblind]] is unrelated; relevant perf context in the roadma
 - EGLL 1.1.1: GSE; T1 + T4 swapped to LowDetail (HD textures KEPT by Dean's choice — SD is the next lever if Heathrow VRAM stays tight)
 - LEIB 1.0.3: gse · LOWI 1.0.3: gse
 - KLAX 1.0.4 (added 2026-11-21): statics, GSE-general (Sceneryirport-klax-losangeles\klax-scene\klax-scene-statics.bgl / klax-scene-GSE-general.bgl → .disabled). KLVB Venice Beach is now INSIDE the KLAX package (its separate folder is gone); Hooper heliport too.
+- EGKK 1.2.1 (added 2026-12-12): GSE general + GSE trolleys/dollies (inibuilds-scene\egkk-scene-gse / egkk-scene-trolleys .bgl → .disabled). No static-aircraft option. North runway BGL disabled = default (south runway active), leave.
 - KATL 1.5.0 Orbx (added 2026-12-12): animated GSE, static ramp personnel+GSE, walking ramp agents (Scenery\katl\placement\placement_car_gse_anim / placement_full_gse_rampguy_static / placement_rampguy_walking .bgl → .bgl.off). Orbx uses .off not .disabled; the readme lists *_flatten.bgl names but v1.5.0 files have no _flatten. Kept ON: passengers, static cars, ATL100 canopy lights, base pack. No static-aircraft option.
 - KLAS: now GlideSlope (FlyTampa removed 2026-12-12); no GSX profile exists for it (FlyTampa profile moved to Virtuali\GSX\MSFS_backup).
 - KBFM 1.1.0 (Drzewiecki): nothing; unlisted KBFM_Static.BGL untouched (unknown contents)
