@@ -3723,6 +3723,7 @@ EXPERIMENTS rebirth. v7-scale arc, not a weekend. Nothing breaks mid-way; static
 until its replacement ships.
 
 ## Backlog — general ABRP to-dos (log every little thing here as it comes up)
+- **GSX Profile Check: flag a profile whose developer no longer matches the installed scenery (found 2026-12-12, KLAS).** Dean swapped FlyTampa KLAS for GlideSlope KLAS; the old klas-flytampa-rwprofiles profile stayed installed and the check called KLAS covered (it only looks for dupes/older/orphans/no-profile). Add a mismatch row: profile name carries a developer tag (flytampa/inibuilds/orbx/glideslope…) that differs from the library folder for that ICAO, with Move to backup. Moved by hand this time via gsx_profiles.moveToBackup (recorded in gsx_removed.json).
 - **Stale debrief text: "see the port-watch log" (found 2026-12-04, KDFW-KTUL).** udp_ports.debriefLine still points Dean at the port-watch log, but the port-watch task was uninstalled 2026-11-10, so the log no longer updates. Reword to drop the pointer (or say the burst fell between samples, holder unknown). Same flight: a Tcpip 4266 event at 22:33 into the climb with NO hitch near it (max frame 45.7 ms within ±35 s), so exhaustion is not always harmful. Small text fix; bundle with the next release.
 - **🌐 UDP port-exhaustion pre-flight check (idea, Dean 2026-10-27 — NOT built).** A recurring Windows UDP
   ephemeral-port exhaustion (Tcpip 4266, every 2–4 days of uptime) is the prime suspect for the LIMC sim deadlock
