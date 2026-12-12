@@ -58,7 +58,7 @@ lever. See [[dean_colorblind]] is unrelated; relevant perf context in the roadma
 - KJFK 1.1.1: statics, gse, gse-tugstows (tugs added 2026-12-12; gse-cargo + gse-snow kept ON, GSX does not replace them)
 - KORD 1.0.4 (re-applied 2026-12-12 after the 1.0.3→1.0.4 update reverted it): vdgs, gse (VDGS off because GSX Pro drives its own docking guidance)
 - KPSP 1.1.1: statics, gse
-- EGLL 1.1.1: GSE; T1 + T4 swapped to LowDetail (HD textures KEPT by Dean's choice — SD is the next lever if Heathrow VRAM stays tight)
+- EGLL 1.1.1: GSE + GSE-Extra (no static-aircraft option exists); T1 + T4 swapped to LowDetail (HD textures KEPT by Dean's choice — SD is the next lever if Heathrow VRAM stays tight)
 - LEIB 1.0.3: gse · LOWI 1.0.3: gse
 - KLAX 1.0.4 (added 2026-11-21): statics, GSE-general (Sceneryirport-klax-losangeles\klax-scene\klax-scene-statics.bgl / klax-scene-GSE-general.bgl → .disabled). KLVB Venice Beach is now INSIDE the KLAX package (its separate folder is gone); Hooper heliport too.
 - EGKK 1.2.1 (added 2026-12-12): GSE general + GSE trolleys/dollies (inibuilds-scene\egkk-scene-gse / egkk-scene-trolleys .bgl → .disabled). No static-aircraft option. North runway BGL disabled = default (south runway active), leave.
