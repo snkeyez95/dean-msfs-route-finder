@@ -351,9 +351,12 @@ function createStore(o) {
   function liveInboxNotice(st, exps) {
     const ib = st.inboxNotice;
     if (!ib || ib.seen || !Array.isArray(ib.items)) return null;
-    const open = new Set((exps || []).filter(e => e.status === 'active' || e.status === 'draft').map(e => e.name));
+    // v6.39.3: a "new test … flies on your next Launch + Capture" line only stays while that's still true:
+    // the test is open, none of its flights is flown yet, and (unless queued) Experimental flies next.
+    const open = new Set((exps || []).filter(e => (e.status === 'active' || e.status === 'draft') && !((e.result && e.result.n) > 0)).map(e => e.name));
+    const okLive = it => open.has(it.name) && (it.queued || st.flyNext === 'experimental');
     const fresh = Date.now() - new Date(ib.ts).getTime() < 3 * 86400e3;
-    const items = ib.items.filter(it => (it.ok && !it.duplicate) ? open.has(it.name) : fresh);
+    const items = ib.items.filter(it => (it.ok && !it.duplicate) ? okLive(it) : fresh);
     return items.length ? Object.assign({}, ib, { items }) : null;
   }
   // ── 📥 inbox: Claude drops an ABRP-PROFILE text file in <userData>/inbox; ABRP picks it up ──

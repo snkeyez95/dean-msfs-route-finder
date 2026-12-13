@@ -320,6 +320,8 @@ Key log prefixes:
 ## Changelog
 
 ```
+v6.39.3 FIX: STALE "NEW TEST FROM CLAUDE" BANNER. Sim Profiles kept showing "New test from Claude: ... It flies on your next Launch + Capture" for as long as the test ran, even after its flights were flown and Baseline was picked to fly next. The line now shows only while it is true: the test has no flights yet and Experimental flies next (a queued test's "up next" line is unchanged).
+
 v6.39.2 FLIGHT CHART: BIGGER LEGEND + DRAG TO RESIZE. The toggle chips under the frametime chart (Altitude, TLOD, VRAM, Main thread load...) are 20% bigger (11 to 13 px) and wrap onto a second row when needed. A grip bar under the chart drags it taller or shorter (200-1400 px); the height is remembered for every report, and double-clicking the grip resets it. Every report redraws once on next launch to pick this up.
 
 v6.39.1 FIX: IMPOSSIBLE CPU CLOCK READINGS. On KPHX-KLAS a Windows perf-counter glitch logged the processor at ~10x its real speed for the whole flight, and the debrief said "processor ran 46.42 GHz". Any clock above 7 GHz is now treated as a bad reading: left blank in the log, ignored in the summary, the debrief line and the "CPU clock" chart line. That flight's report redraws once on next launch without the bad number (its summary.json is left as captured).

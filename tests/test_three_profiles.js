@@ -159,6 +159,17 @@ try {
   T('a second inbox test while one runs waits as up next', L.queue.some(q => q.name === IB.name) && L.test.name === IA.name);
   T('…and its "saved as up next" line shows', L.inboxNotice && L.inboxNotice.items.some(i => i.name === IB.name && i.queued));
   c.flag.up = false;
+  { // v6.39.3: a running test's "flies on your next Launch + Capture" line hides once another profile flies next
+    const jj = JSON.parse(fs.readFileSync(path.join(c.dir, 'sim_profiles.json'), 'utf8'));
+    jj.inboxNotice = { ts: new Date().toISOString(), items: [{ file: 'a.txt', ok: true, name: IA.name, queued: false }, { file: 'b.txt', ok: true, name: IB.name, queued: true }], seen: false };
+    fs.writeFileSync(path.join(c.dir, 'sim_profiles.json'), JSON.stringify(jj));
+    L = c.st.list();
+    T('the "flies next" line shows while Experimental flies next and nothing is flown', L.inboxNotice && L.inboxNotice.items.some(i => i.name === IA.name));
+    c.st.flyNext({ to: 'baseline' }); L = c.st.list();
+    T('…and hides once Baseline flies next (Dean\'s Dec 13 banner)', !L.inboxNotice || !L.inboxNotice.items.some(i => i.name === IA.name), JSON.stringify(L.inboxNotice));
+    T('…while a queued test\'s "up next" line stays', L.inboxNotice && L.inboxNotice.items.some(i => i.name === IB.name && i.queued));
+    c.st.flyNext({ to: 'experimental' });
+  }
   // v6.38.3: once a test from the inbox is no longer running or queued, its banner line goes by itself
   const ida = L.experiments.find(e => e.name === IA.name).id, idb = L.experiments.find(e => e.name === IB.name).id;
   c.st.dropTest({ id: idb });
