@@ -320,6 +320,8 @@ Key log prefixes:
 ## Changelog
 
 ```
+v6.39.1 FIX: IMPOSSIBLE CPU CLOCK READINGS. On KPHX-KLAS a Windows perf-counter glitch logged the processor at ~10x its real speed for the whole flight, and the debrief said "processor ran 46.42 GHz". Any clock above 7 GHz is now treated as a bad reading: left blank in the log, ignored in the summary, the debrief line and the "CPU clock" chart line. That flight's report redraws once on next launch without the bad number (its summary.json is left as captured).
+
 v6.39.0 GPU TEMPERATURE + CPU CLOCK PER FLIGHT. Each flight now logs the graphics card's temperature and why it holds its clocks back (power limit or heat), plus the processor's real clock speed, once a second. The debrief adds a "Temps & clocks" line (peak/average GPU °C, typical and lowest CPU GHz under load) and flags it only when a chip actually slowed itself down (graphics card heat-limited 10 s+, or the processor under load below 85% of its normal clock for 30 s+). The flight chart gains two toggle chips, "GPU temp" and "CPU clock", both hidden until clicked. CPU temperature is not logged: Windows doesn't report it reliably without an extra hardware-monitor app, and a sagging clock is what actually costs frames.
 v6.38.3 SIM PROFILES: NO STALE INBOX BANNERS. A "New test from Claude" banner now shows only while that test is still running or waiting as up next. Once the test is finished, added, dropped or removed, the banner goes by itself. A "couldn't use this file" note clears after 3 days if you don't dismiss it.
 

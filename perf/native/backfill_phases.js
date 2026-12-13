@@ -264,9 +264,18 @@ function runBackfill(sessionsDir, tpIcaos) {
       if (ld && s.landing && s.landing.bounce_count !== ld.bounce_count) { s.landing = Object.assign({}, s.landing, { bounce_count: ld.bounce_count }); indexDirty = true; }
     } catch (_) {}
     // regenerate the report from the trimmed data (idempotent via ext.report_trim_v)
-    if (regenReport(dir, summary, ext, tpSet, priorOf(s))) {
+    // v6.39.1: a flight logged with an impossible CPU clock (perf-counter glitch) redraws its report once so
+    // the debrief + chart drop the bad reading (thermal.cpuMhzOk). summary.json stays as captured.
+    let extR = ext;
+    try {
+      const th = summary.settings && summary.settings.thermal;
+      if (th && th.cpu_mhz_med != null && !require('./thermal.js').cpuMhzOk(th.cpu_mhz_med) && !(ext && ext.clock_fix_v === 1)) {
+        extR = ext || {}; delete extR.report_trim_v; extR.clock_fix_v = 1; fs.writeFileSync(extPath, JSON.stringify(extR));
+      }
+    } catch (_) {}
+    if (regenReport(dir, summary, extR, tpSet, priorOf(s))) {
       reports++;
-      try { const e = ext || {}; e.report_trim_v = REPORT_V; fs.writeFileSync(extPath, JSON.stringify(e)); } catch (_) {}
+      try { const e = extR || {}; e.report_trim_v = REPORT_V; fs.writeFileSync(extPath, JSON.stringify(e)); } catch (_) {}
     }
   }
   if (indexDirty) { try { fs.writeFileSync(path.join(sessionsDir, 'index.json'), JSON.stringify(idx, null, 2)); } catch (_) {} }

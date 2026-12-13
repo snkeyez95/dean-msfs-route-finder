@@ -27,6 +27,10 @@ const CPU_SAG_FRAC = 0.85;     // a loaded second below 85% of the flight's load
 const SAG_MIN_LOAD_PCT = 15;   // system CPU load needed for a second to count toward sag
 const HEAT_DEBRIEF_S = 10;     // heat-limited seconds before the debrief raises it
 const SAG_DEBRIEF_S = 30;      // CPU sag seconds before the debrief raises it
+// v6.39.1: no desktop CPU runs above ~6.5 GHz. A Windows perf-counter glitch once logged a whole flight
+// at ~10x the real clock (KPHX-KLAS 2026-12-12: "46.42 GHz"). Anything above this is a bad reading → blank.
+const CPU_MHZ_MAX = 7000;
+const cpuMhzOk = c => c != null && c > 0 && c <= CPU_MHZ_MAX;
 
 function _num(v) { if (v === '' || v == null) return null; const n = Number(v); return Number.isFinite(n) ? n : null; }
 function _median(a) { const s = a.slice().sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; }
@@ -43,7 +47,7 @@ function summarize(rows, columns) {
   for (const r of rows || []) {
     const t = _num(get(r, iT, 'gpu_temp_c')); if (t != null && t > 0) temps.push(t);
     const c = _num(get(r, iC, 'cpu_mhz'));
-    if (c != null && c > 0) {
+    if (cpuMhzOk(c)) {
       clocks.push(c);
       // a CPU idling down while lightly loaded (loading screen, pause) is power saving, not throttling —
       // only seconds with real load count toward "sag"
@@ -82,17 +86,17 @@ function debriefLines(t) {
   const out = [];
   const parts = [];
   if (t.gpu_temp_max != null) parts.push('graphics card peaked ' + t.gpu_temp_max + '°C (avg ' + t.gpu_temp_avg + ')');
-  if (t.cpu_mhz_med != null) parts.push('processor ran ' + _ghz(t.cpu_mhz_med) + ' typical, lowest ' + _ghz(t.cpu_mhz_p05));
+  if (cpuMhzOk(t.cpu_mhz_med)) parts.push('processor ran ' + _ghz(t.cpu_mhz_med) + ' typical, lowest ' + _ghz(t.cpu_mhz_p05));
   if (parts.length) out.push({ text: 'Temps & clocks: ' + parts.join(' · ') + '.', tone: 'dim' });
   if (t.gpu_heat_limited_s >= HEAT_DEBRIEF_S) {
     out.push({ text: 'The graphics card slowed itself for heat for ' + _dur(t.gpu_heat_limited_s) +
       ' — check case airflow / fan curve.', tone: 'bad' });
   }
-  if (t.cpu_sag_s >= SAG_DEBRIEF_S) {
+  if (t.cpu_sag_s >= SAG_DEBRIEF_S && cpuMhzOk(t.cpu_mhz_med)) {
     out.push({ text: 'The processor ran below 85% of its normal clock for ' + _dur(t.cpu_sag_s) +
       ' — heat or power limits; worth checking against the stutter timeline.', tone: 'bad' });
   }
   return out;
 }
 
-module.exports = { summarize, debriefLines, TR, HEAT_MASK, CPU_SAG_FRAC, HEAT_DEBRIEF_S, SAG_DEBRIEF_S };
+module.exports = { summarize, debriefLines, CPU_MHZ_MAX, cpuMhzOk, TR, HEAT_MASK, CPU_SAG_FRAC, HEAT_DEBRIEF_S, SAG_DEBRIEF_S };

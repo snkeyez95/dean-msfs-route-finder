@@ -215,7 +215,9 @@ function chartVramSeries(sessionDir, totalMin){
 
 // v6.39.0: GPU core temperature (°C) and effective CPU clock (MHz) from telemetry — same windowing.
 function chartGpuTempSeries(sessionDir, totalMin){ return _telField(sessionDir, totalMin, 'gpu_temp_c'); }
-function chartCpuMhzSeries(sessionDir, totalMin){ return _telField(sessionDir, totalMin, 'cpu_mhz'); }
+function chartCpuMhzSeries(sessionDir, totalMin){   // v6.39.1: drop impossible clocks (counter glitch)
+  const s = _telField(sessionDir, totalMin, 'cpu_mhz'); if(!s) return null;
+  const ok = require('./thermal.js').cpuMhzOk; const f = s.filter(([, v]) => ok(v)); return f.length ? f : null; }
 function _telField(sessionDir, totalMin, key){
   const tel = readTelemetry(sessionDir);
   if(!tel) return null;

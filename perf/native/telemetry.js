@@ -122,7 +122,8 @@ class TelemetrySampler {
     // v6.39.0: effective clock. Blank when either counter is missing or reads 0 (never a fake 0 MHz).
     if (this._perfCol >= 0 && this._freqCol >= 0) {
       const pf = val(this._perfCol), fq = val(this._freqCol);
-      this._cpuMhz = (pf != null && fq != null && pf > 0 && fq > 0) ? Math.round(pf * fq / 100) : null;
+      const mhz = (pf != null && fq != null && pf > 0 && fq > 0) ? Math.round(pf * fq / 100) : null;
+      this._cpuMhz = require('./thermal.js').cpuMhzOk(mhz) ? mhz : null;   // v6.39.1: impossible clock → blank
     }   // impossible while MSFS runs → the counters are dead
     let sysRam = null;
     if (this._memCol >= 0 && this.totalMemMb) {
