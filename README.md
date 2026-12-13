@@ -320,6 +320,8 @@ Key log prefixes:
 ## Changelog
 
 ```
+v6.39.2 FLIGHT CHART: BIGGER LEGEND + DRAG TO RESIZE. The toggle chips under the frametime chart (Altitude, TLOD, VRAM, Main thread load...) are 20% bigger (11 to 13 px) and wrap onto a second row when needed. A grip bar under the chart drags it taller or shorter (200-1400 px); the height is remembered for every report, and double-clicking the grip resets it. Every report redraws once on next launch to pick this up.
+
 v6.39.1 FIX: IMPOSSIBLE CPU CLOCK READINGS. On KPHX-KLAS a Windows perf-counter glitch logged the processor at ~10x its real speed for the whole flight, and the debrief said "processor ran 46.42 GHz". Any clock above 7 GHz is now treated as a bad reading: left blank in the log, ignored in the summary, the debrief line and the "CPU clock" chart line. That flight's report redraws once on next launch without the bad number (its summary.json is left as captured).
 
 v6.39.0 GPU TEMPERATURE + CPU CLOCK PER FLIGHT. Each flight now logs the graphics card's temperature and why it holds its clocks back (power limit or heat), plus the processor's real clock speed, once a second. The debrief adds a "Temps & clocks" line (peak/average GPU °C, typical and lowest CPU GHz under load) and flags it only when a chip actually slowed itself down (graphics card heat-limited 10 s+, or the processor under load below 85% of its normal clock for 30 s+). The flight chart gains two toggle chips, "GPU temp" and "CPU clock", both hidden until clicked. CPU temperature is not logged: Windows doesn't report it reliably without an extra hardware-monitor app, and a sagging clock is what actually costs frames.

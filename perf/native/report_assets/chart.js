@@ -437,6 +437,20 @@
       updateBadge();renderLegend();chart.update();};
     window.resetZoom=function(){chart.resetZoom();};
     document.getElementById('ftChart').addEventListener('dblclick',function(){chart.resetZoom();});
+    // v6.39.2: drag the grip under the chart to make it taller/shorter (Dean's ask). Height is
+    // remembered across reports; double-click the grip to go back to the default 320 px.
+    (function(){var wrap=document.getElementById('ftWrap'),grip=document.getElementById('ftGrip');
+      if(!wrap||!grip)return;var DEF=320,MIN=200,MAX=1400;
+      var setH=function(h){h=Math.max(MIN,Math.min(MAX,Math.round(h)));wrap.style.height=h+'px';try{chart.resize();}catch(e){}return h;};
+      try{var s=parseInt(localStorage.getItem('cfxChartH'),10);if(s)setH(s);}catch(e){}
+      grip.addEventListener('pointerdown',function(ev){ev.preventDefault();var y0=ev.clientY,h0=wrap.getBoundingClientRect().height;
+        grip.classList.add('drag');try{grip.setPointerCapture(ev.pointerId);}catch(e){}
+        var mv=function(e){setH(h0+(e.clientY-y0));};
+        var up=function(e){grip.classList.remove('drag');grip.removeEventListener('pointermove',mv);grip.removeEventListener('pointerup',up);
+          try{localStorage.setItem('cfxChartH',String(Math.round(wrap.getBoundingClientRect().height)));}catch(_){}};
+        grip.addEventListener('pointermove',mv);grip.addEventListener('pointerup',up);});
+      grip.addEventListener('dblclick',function(){setH(DEF);try{localStorage.removeItem('cfxChartH');}catch(e){}});
+    })();
     new MutationObserver(function(){var cc=colors();
       chart.data.datasets.forEach(function(d){
         if(d.label==='Frametime')d.borderColor=cc.line;

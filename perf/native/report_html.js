@@ -296,10 +296,11 @@ function buildReport(sessionId, settings, stats, vram, ftInOrder, sortedFt, sess
           <button class="unit-btn" id="zoomReset" onclick="resetZoom()">Reset zoom</button>
         </span>
       </div>
-      <div class="graph-wrap" style="height:320px;position:relative">
+      <div class="graph-wrap" id="ftWrap" style="height:320px;position:relative">
         <canvas id="ftChart" role="img" aria-label="frametime over the flight, with altitude overlay"></canvas>
         <div id="spikeBadge" class="spike-badge" style="display:none"></div>
       </div>
+      <div class="graph-grip" id="ftGrip" title="drag to make the chart taller or shorter · double-click to reset"><span></span></div>
       <div class="chart-legend" id="chartLegend"></div>
       <div class="graph-hint">Hover to read any point — both charts move together · scroll to zoom · drag to pan · double-click to reset</div>
     </div>

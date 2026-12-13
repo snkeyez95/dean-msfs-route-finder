@@ -53,7 +53,8 @@ if (fs.existsSync(path.join(real, 'summary.json'))) {
     const entry = idx.sessions.find(e => e.folder && e.folder.replace(/\\/g, '/') === '2026-12-12/2001_TLOD100_OLOD120');
     fs.writeFileSync(path.join(tmp, 'index.json'), JSON.stringify({ version: idx.version, sessions: [entry] }));
     const before = fs.readFileSync(path.join(dst, 'report.html'), 'utf8');
-    T('old report shows the bad clock', /46\.42 GHz/.test(before));
+    console.log('  (live report ' + (/46\.42 GHz/.test(before) ? 'still shows the bad clock' : 'already redrawn by the installed app') + ')');
+    fs.unlinkSync(path.join(dst, 'report.html')); fs.writeFileSync(path.join(dst, 'report.html'), before);   // regen needs a report to replace
     const hash = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
     const h0 = hash(path.join(dst, 'summary.json')), t0 = hash(path.join(dst, 'telemetry.csv'));
     delete require.cache[require.resolve('../perf/native/backfill_phases.js')];
@@ -65,6 +66,8 @@ if (fs.existsSync(path.join(real, 'summary.json'))) {
     T('chart: no clock line', m && m[1] === 'null', m && m[1].slice(0, 60));
     const ext = JSON.parse(fs.readFileSync(path.join(dst, 'phases_ext.json'), 'utf8'));
     T('marked fixed once', ext.clock_fix_v === 1 && !!ext.report_trim_v);
+    T('v6.39.2: chart has the drag grip + resizable wrapper', /id="ftGrip"/.test(after) && /id="ftWrap"/.test(after) && /cfxChartH/.test(after));
+    T('v6.39.2: legend chips at 13px (was 11)', /\.chart-legend \{[^}]*font-size:13px/.test(after));
     T('summary.json + telemetry.csv untouched', hash(path.join(dst, 'summary.json')) === h0 && hash(path.join(dst, 'telemetry.csv')) === t0);
   } catch (e) { T('redraw crashed: ' + e.stack, false); }
   finally { fs.rmSync(tmp, { recursive: true, force: true }); }

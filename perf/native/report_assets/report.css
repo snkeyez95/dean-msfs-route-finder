@@ -26,8 +26,12 @@
   .yscale-sel { background:var(--panel-2); border:1px solid var(--border); color:var(--text);
     border-radius:4px; padding:2px 6px; font-size:11px; cursor:pointer; }
   .yscale-sel:hover { border-color:var(--accent); }
-  .chart-legend { display:flex; gap:16px; justify-content:center; padding:2px 12px 0;
-    font-size:11px; color:var(--text-dim); }
+  .chart-legend { display:flex; flex-wrap:wrap; gap:16px; justify-content:center; padding:2px 12px 0;
+    font-size:13px; color:var(--text-dim); }
+  .graph-grip { height:12px; margin:0 10px 4px; cursor:ns-resize; display:flex; align-items:center; justify-content:center;
+    border-radius:4px; user-select:none; touch-action:none; }
+  .graph-grip span { width:56px; height:4px; border-radius:2px; background:var(--border); }
+  .graph-grip:hover span, .graph-grip.drag span { background:var(--accent); }
   .chart-legend .lg { display:flex; align-items:center; gap:6px; }
   .chart-legend .sw { width:14px; height:3px; border-radius:2px; display:inline-block; }
   .graph-wrap { padding:8px 10px 10px; }
