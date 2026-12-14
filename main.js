@@ -711,6 +711,20 @@ function benchCfg(){
 function benchLabels(){ return benchCfg().aircraft.map(a => a.label); }
 // The set of ICAOs the user owns 3rd-party scenery for (from the My Airports scan). A real match
 // only — has an ICAO, still selected, not a 'noise'-word false match. Used to flag dep/arr scenery.
+// v6.40.0: which Community links each 3rd-party airport owns (same rule as the renderer's rowLinkNames:
+// a wrapper row links its inner packages, a normal row links its folder). The capture engine checks
+// these in the Community folder at recording start, so a flight is tagged 3rd-party only when that
+// scenery was actually switched on, not just owned (Dean 2026-12-14: KDCA owned but not used).
+function sceneryLinks(){
+  try { const c = _perfCfg(); const map = {};
+    for (const r of (c.savedRows || [])) {
+      if (!r || !r.icao || r.selected === false || r.method === 'noise' || !r.folder) continue;
+      const k = String(r.icao).toUpperCase();
+      (map[k] = map[k] || []).push(...((r.pkgs && r.pkgs.length) ? r.pkgs : [r.folder]));
+    }
+    return c.communityFolder ? { community: c.communityFolder, map } : null;
+  } catch(_){ return null; }
+}
 function thirdPartyIcaos(){
   try { const rows = (_perfCfg().savedRows) || [];
     return [...new Set(rows.filter(r => r && r.icao && r.selected !== false && r.method !== 'noise').map(r => String(r.icao).toUpperCase()))]; }
@@ -2377,6 +2391,7 @@ ipcMain.handle('perf-start-capture', (_e, o) => {
         ...(simbriefUser() ? { ABRP_SIMBRIEF_USER: simbriefUser() } : {}),
         ABRP_BENCHMARK: JSON.stringify(benchCfg()),   // user grid + aircraft match terms (Phase 10)
         ABRP_THIRDPARTY_ICAOS: JSON.stringify(thirdPartyIcaos()),   // scenery attribution (v6.3.8)
+        ...(sceneryLinks() ? { ABRP_SCENERY_LINKS: JSON.stringify(sceneryLinks()) } : {}),   // v6.40.0: owned AND switched on
         ...(vatsimCid() ? { ABRP_VATSIM_CID: vatsimCid() } : {}),   // confirm real VATSIM connection (v6.9.0)
         ...((o && o.recordNow) ? { ABRP_RECORD_NOW: '1' } : {}),    // v6.15.7: record from connect, no takeoff-roll wait
         // node-simconnect (+ its 13 deps) is asarUnpack'd; point the detached process at it.

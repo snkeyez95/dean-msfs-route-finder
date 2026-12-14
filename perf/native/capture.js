@@ -7,6 +7,19 @@
 // ⚠ INTEGRATION MODULE: every piece it calls is individually tested, but the full path can only be
 // validated with the sim running (a ~5-min gate+taxi session). This is the assembly, not new math.
 const fs = require('fs'), path = require('path');
+
+// v6.40.0: returns icao => true only when EVERY Community link that airport's scenery owns exists right
+// now (ABRP links scenery as junctions; an unlinked airport has none). null = no info (older ABRP), so
+// the caller keeps the ownership-based flag.
+function sceneryActiveAt(envJson) {
+  let cfg = null; try { cfg = JSON.parse(envJson || ''); } catch (_) {}
+  if (!cfg || !cfg.community || !cfg.map) return null;
+  return icao => {
+    const names = cfg.map[String(icao).toUpperCase()];
+    if (!names || !names.length) return false;
+    return names.every(n => { try { fs.lstatSync(path.join(cfg.community, n)); return true; } catch (_) { return false; } });
+  };
+}
 const { armAndWaitForRolling, armAndConnect, ResilientSampler, readTitle, PhaseTracker, LandingTracker,
         AUTO_MIN_SPEED_KT, AUTO_GIVEUP_SECONDS } = require('./simconnect.js');
 const { VramSampler } = require('./vram.js');
@@ -208,6 +221,12 @@ async function runAutoCapture(opts) {
       settings.dep_scenery = settings.dep_icao ? set.has(settings.dep_icao) : false;
       settings.arr_scenery = settings.arr_icao ? set.has(settings.arr_icao) : false;
     }
+    // v6.40.0: owning the scenery isn't enough — it must be linked into Community for this flight.
+    const act = sceneryActiveAt(process.env.ABRP_SCENERY_LINKS);
+    if (act) {
+      if (settings.dep_icao) settings.dep_scenery = act(settings.dep_icao);
+      if (settings.arr_icao) settings.arr_scenery = act(settings.arr_icao);
+    }
   } catch (_) {}
   settings.sim_version = getSimVersion();
   const driverVersion = getDriverVersion();
@@ -386,4 +405,4 @@ async function runAutoCapture(opts) {
   return { ok: true, sessionDir };
 }
 
-module.exports = { runAutoCapture, waitForCaptureEnd, resolveAircraft, trafficCount, gcNm, TRAFFIC_NM, HEAD_TRIM_S };
+module.exports = { sceneryActiveAt, runAutoCapture, waitForCaptureEnd, resolveAircraft, trafficCount, gcNm, TRAFFIC_NM, HEAD_TRIM_S };

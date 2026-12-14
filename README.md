@@ -320,6 +320,8 @@ Key log prefixes:
 ## Changelog
 
 ```
+v6.40.0 NEW: TURN ONE AIRPORT'S SCENERY ON OR OFF FROM THE ROUTE CARD. Each owned airport on a route card now has its own "turn off" / "turn on" link, so you can fly a route with the default airport even though you own payware for it. A switched-off airport stays off for the rest of the ABRP session: Activate skips it and Launch + Capture no longer warns about it. Activate and Remove work as before. FIX: a flight is tagged "3rd-party scenery" only when that scenery was actually linked into Community at takeoff, not just owned (KPVD-KDCA was tagged payware although KDCA was not in use).
+
 v6.39.3 FIX: STALE "NEW TEST FROM CLAUDE" BANNER. Sim Profiles kept showing "New test from Claude: ... It flies on your next Launch + Capture" for as long as the test ran, even after its flights were flown and Baseline was picked to fly next. The line now shows only while it is true: the test has no flights yet and Experimental flies next (a queued test's "up next" line is unchanged).
 
 v6.39.2 FLIGHT CHART: BIGGER LEGEND + DRAG TO RESIZE. The toggle chips under the frametime chart (Altitude, TLOD, VRAM, Main thread load...) are 20% bigger (11 to 13 px) and wrap onto a second row when needed. A grip bar under the chart drags it taller or shorter (200-1400 px); the height is remembered for every report, and double-clicking the grip resets it. Every report redraws once on next launch to pick this up.

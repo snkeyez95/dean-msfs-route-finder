@@ -346,7 +346,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 </style></head><body>
 <div id="gsx-toast"></div>
 <div class="tbar">
-  <div class="tname">A Better Route Planner &mdash; v6.39.3</div>
+  <div class="tname">A Better Route Planner &mdash; v6.40.0</div>
   <button class="launch-btn" onclick="launchMSFS()" title="Launch MSFS 2024 via Steam (no storefront)">&#9654; Launch MSFS</button>
   <div id="cap-badge" onclick="sw('perf')" title="A performance capture is active — it runs independently of ABRP and files automatically when you close the sim." style="display:none;align-items:center;gap:7px;margin-left:10px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb, var(--acc) 16%, transparent);border:1px solid var(--acc);color:var(--acc);font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer">
     <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;animation:cappulse 1.4s ease-in-out infinite"></span>
@@ -395,7 +395,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 <div class="sidebar">
   <div class="sb-brand">
     <div class="sb-brand-name">A Better&nbsp;<span class="acc">Route Planner</span></div>
-    <div class="sb-ver">v6.39.3</div>
+    <div class="sb-ver">v6.40.0</div>
   </div>
   <div class="sb-nav">
     <div class="sb-item active" data-tab="dashboard" onclick="sw('dashboard')"><span class="sb-ic">&#9726;</span> Dashboard</div>
@@ -2661,6 +2661,7 @@ async function togA(icao,checked){
   if(!S.cfg.communityFolder){alert('Set your Community folder in Settings → Sim Integration first.');renderApts();return;}
   // Link/unlink every package of every folder for this ICAO (an ICAO can own >1 folder, and a folder
   // can be a wrapper of >1 package, e.g. KLAS FlyTampa = airport + city).
+  if(S.sceneryOff)S.sceneryOff.delete(icao);   // v6.40.0: a My Airports tick/untick is your new choice
   const rows=S.allRows.filter(r=>r.icao===icao&&r.selected!==false);
   if(!rows.length)return;
   const items=rows.flatMap(rowPkgItems);
@@ -4810,23 +4811,29 @@ function sceneryBtnHtml(dep,arr,ns,idx,acType){
   const junctions=S.cfg.activeJunctions||[];
   const allLinked=rows=>rows.length>0&&rows.every(r=>rowLinked(r,junctions));   // every package of every folder for this ICAO is active
   const anyLinked=rows=>rows.some(r=>rowLinkNames(r).some(n=>junctions.includes(n)));
+  const off=icao=>!!(S.sceneryOff&&S.sceneryOff.has(icao));   // v6.40.0: you switched this airport off for now
   function statusIcon(rows){
     if(!rows.length)return`<span style="color:var(--ink4);font-size:12px" title="Not in library">—</span>`;
+    if(off(rows[0].icao)&&!anyLinked(rows))return`<span style="color:var(--ink3);font-size:13px" title="Switched off: flying the default airport">○</span>`;
     if(allLinked(rows))return`<span style="color:var(--grn);font-size:13px" title="Active in Community folder">✓</span>`;
     return`<span style="color:var(--acc);font-size:13px" title="In library, not activated">◎</span>`;
   }
-  const depActive=allLinked(depRows);
-  const arrActive=allLinked(arrRows);
+  // An airport you switched off counts as "done" — Activate skips it and won't keep nagging.
+  const depActive=allLinked(depRows)||(off(dep)&&!anyLinked(depRows));
+  const arrActive=allLinked(arrRows)||(off(arr)&&!anyLinked(arrRows));
+  const togLink=(icao,rows)=>{ if(!rows.length)return '';
+    const on=anyLinked(rows);
+    return `<a href="#" onclick="event.preventDefault();doToggleAirport('${icao}','${on?'off':'on'}')" style="margin-left:auto;padding-left:10px;font-size:11px;color:${on?'var(--ink3)':'var(--acc)'};text-decoration:underline" title="${on?'Unlink this airport from Community and fly the default airport':'Link this airport into Community'}">${on?'turn off':(off(icao)?'off · turn on':'turn on')}</a>`; };
   const anyActive=anyLinked(depRows)||anyLinked(arrRows);
   const allActive=(!depRows.length||depActive)&&(!arrRows.length||arrActive)&&acActive;
   const acTypeEsc=(acType||'').replace(/'/g,"\\'");
   const activateBtn=!allActive?`<button class="btn bg bsm" style="border-color:rgba(245,166,35,.4);color:var(--acc)" onclick="doActivateScenery('${dep}','${arr}','${acTypeEsc}')">&#9654; ${hasScenery?'Activate':'Activate aircraft'}</button>`:'';
   const removeBtn=anyActive?`<button class="btn bg bsm" style="border-color:rgba(50,215,75,.3);color:var(--grn)" onclick="doDeactivateScenery('${dep}','${arr}')">&#10006; Remove</button>`:'';
   const acLine=acGroup?`<div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink2)">${acActive?'<span style="color:var(--grn);font-size:13px" title="Aircraft linked into Community">✓</span>':'<span style="color:var(--acc);font-size:13px" title="Aircraft available to link">◎</span>'}<span style="font-family:'JetBrains Mono',monospace;color:var(--acc)">${acType}</span><span style="color:var(--ink3)">${acGroup.label} (${acGroup.packages.length} pkg)</span></div>`:'';
-  const folderTxt=rows=>rows.length?rows.map(r=>r.folder).join(', '):'not in library';
+  const folderTxt=rows=>rows.length?rows.map(r=>r.folder).join(', ')+(off(rows[0].icao)&&!anyLinked(rows)?' (off: default airport)':''):'not in library';
   return`<div style="display:flex;flex-direction:column;gap:4px;margin-left:4px;align-self:center">
-    ${hasScenery?`<div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink2)">${statusIcon(depRows)}<span style="font-family:'JetBrains Mono',monospace;color:var(--acc)">${dep}</span><span style="color:var(--ink3)">${folderTxt(depRows)}</span></div>
-    <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink2)">${statusIcon(arrRows)}<span style="font-family:'JetBrains Mono',monospace;color:var(--acc)">${arr}</span><span style="color:var(--ink3)">${folderTxt(arrRows)}</span></div>`:''}
+    ${hasScenery?`<div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink2)">${statusIcon(depRows)}<span style="font-family:'JetBrains Mono',monospace;color:var(--acc)">${dep}</span><span style="color:var(--ink3)">${folderTxt(depRows)}</span>${togLink(dep,depRows)}</div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink2)">${statusIcon(arrRows)}<span style="font-family:'JetBrains Mono',monospace;color:var(--acc)">${arr}</span><span style="color:var(--ink3)">${folderTxt(arrRows)}</span>${togLink(arr,arrRows)}</div>`:''}
     ${acLine}
     <div style="display:flex;gap:6px;margin-top:2px">${activateBtn}${removeBtn}</div>
   </div>`;
@@ -4837,7 +4844,8 @@ async function doActivateScenery(dep,arr,acType){
   protectRoutePair(dep,arr);   // activating a route = you're flying it → keep it visible this session
   // Link EVERY package of EVERY folder owned by dep and by arr (an ICAO can have >1 folder, and a
   // folder can wrap >1 package, e.g. KLAS).
-  const items=S.allRows.filter(r=>(r.icao===dep||r.icao===arr)&&r.selected!==false).flatMap(rowPkgItems);
+  const skip=S.sceneryOff||new Set();   // v6.40.0: airports you switched off stay off
+  const items=S.allRows.filter(r=>(r.icao===dep||r.icao===arr)&&r.selected!==false&&!skip.has(r.icao)).flatMap(rowPkgItems);
   const res=await window.api.activateScenery({items,libraryFolder:S.folderPath,communityFolder:S.cfg.communityFolder});
   if(!res||!res.ok){alert('Activation failed: '+(res&&res.error||'unknown error'));return;}
   const junctions=new Set(S.cfg.activeJunctions||[]);
@@ -4873,6 +4881,30 @@ async function doDeactivateScenery(dep,arr){
   S.cfg.activeJunctions=Array.from(junctions);
   window.api.saveConfig(S.cfg);
   RLOG('[SCENE] Deactivated: '+res.removed.join(', '));
+  renderRoutes();if(S.freeRouteMode)renderFreeRouteResults();renderTripCard();renderApts();
+}
+
+// v6.40.0 (Dean 2026-12-14): switch ONE airport's scenery on or off from the route card — e.g. fly a
+// route where you own the payware but want the default airport this time. "Off" is remembered for this
+// ABRP session so Activate and Launch + Capture leave it off; every link is removed at quit anyway.
+async function doToggleAirport(icao,want){
+  if(!S.cfg.communityFolder){alert('Set your Community folder in Settings → Sim Integration first.');return;}
+  const rows=S.allRows.filter(r=>r.icao===icao&&r.selected!==false);
+  if(!rows.length)return;
+  S.sceneryOff=S.sceneryOff||new Set();
+  const junctions=new Set(S.cfg.activeJunctions||[]);
+  if(want==='off'){
+    const res=await window.api.deactivateScenery({folders:rows.flatMap(rowLinkNames),communityFolder:S.cfg.communityFolder});
+    if(!res||!res.ok){alert('Turning off '+icao+' failed: '+(res&&res.error||'unknown error'));return;}
+    res.removed.forEach(n=>junctions.delete(n)); S.sceneryOff.add(icao);
+    RLOG('[SCENE] Switched off '+icao+': '+res.removed.join(', '));
+  } else {
+    const res=await window.api.activateScenery({items:rows.flatMap(rowPkgItems),libraryFolder:S.folderPath,communityFolder:S.cfg.communityFolder});
+    if(!res||!res.ok){alert('Turning on '+icao+' failed: '+(res&&res.error||'unknown error'));return;}
+    res.created.forEach(n=>junctions.add(n)); res.skipped.forEach(n=>junctions.add(n)); S.sceneryOff.delete(icao);
+    RLOG('[SCENE] Switched on '+icao+': '+res.created.join(', '));
+  }
+  S.cfg.activeJunctions=[...junctions]; window.api.saveConfig(S.cfg);
   renderRoutes();if(S.freeRouteMode)renderFreeRouteResults();renderTripCard();renderApts();
 }
 
@@ -6061,8 +6093,9 @@ async function launchAndCapture(dep,arr,acType){
     const acGroup=acType?aircraftGroupForType(acType):null;
     const acActive=acGroup?(S.cfg.aircraftActive||[]).includes(acGroup.id):true;   // null group (e.g. default Cessna) → nothing to warn
     const junc=S.cfg.activeJunctions||[];
-    const depRows=S.allRows.filter(x=>x.icao===dep&&x.selected!==false);
-    const arrRows=S.allRows.filter(x=>x.icao===arr&&x.selected!==false);
+    const skipOff=S.sceneryOff||new Set();   // v6.40.0: an airport you switched off isn't "missing"
+    const depRows=S.allRows.filter(x=>x.icao===dep&&x.selected!==false&&!skipOff.has(x.icao));
+    const arrRows=S.allRows.filter(x=>x.icao===arr&&x.selected!==false&&!skipOff.has(x.icao));
     const sceneryNeeded=depRows.length||arrRows.length;   // only 3rd-party library airports have rows
     const sceneryLinked=(!depRows.length||depRows.every(x=>rowLinked(x,junc)))&&(!arrRows.length||arrRows.every(x=>rowLinked(x,junc)));
     const missing=[];
@@ -9636,5 +9669,5 @@ async function downloadCommunityRoutes(){
 
 </script><div style="position:fixed;bottom:8px;right:12px;font-size:10px;color:var(--ink3);
   font-family:'JetBrains Mono',monospace;letter-spacing:.05em;z-index:9999;
-  pointer-events:none;">v6.39.3</div>
+  pointer-events:none;">v6.40.0</div>
 </body></html>
