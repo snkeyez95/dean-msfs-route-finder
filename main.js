@@ -288,7 +288,7 @@ if(!app.requestSingleInstanceLock()){
     // fires second-instance on it and win.isMinimized() threw "Object has been destroyed".
     try{ if(win && !win.isDestroyed()){ if(win.isMinimized()) win.restore(); win.focus(); } }catch(_){}
   });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(()=>{ gsxRestoreAllParked(); createWindow(); });
   // v6.3.8: one-time sidecar backfill of the 5-phase split for pre-v6.3.8 flights (idempotent, skips
   // done + native-5-phase). DETACHED (parses frametimes) — never blocks the UI; originals untouched.
   app.whenReady().then(() => {
@@ -425,12 +425,13 @@ ipcMain.handle('gsx-scan-bundled', (_, {sceneryFolder, icao})=>{
 const GSXP = require('./gsx_profiles');
 const GSX_LEDGER = () => path.join(USER_DATA, 'gsx_ledger.json');
 const GSX_REMOVED = () => path.join(USER_DATA, 'gsx_removed.json');
+const GSX_PARKED = () => path.join(USER_DATA, 'gsx_parked.json');   // v6.41.0
 ipcMain.handle('gsx-install-bundled', (_, {files, gsxFolder})=>{
   const dir=gsxResolveDir(gsxFolder);
   const copied=[], updated=[], errors=[];
   try{ fs.mkdirSync(dir,{recursive:true}); }catch(e){}
   try{
-    const res=GSXP.placeSet(files||[], dir, {ledgerPath:GSX_LEDGER(), removedPath:GSX_REMOVED(), via:'scenery'});
+    const res=GSXP.placeSet(files||[], dir, {ledgerPath:GSX_LEDGER(), removedPath:GSX_REMOVED(), parkedPath:GSX_PARKED(), via:'scenery'});
     for(const r of res){
       if(r.action==='installed'){ copied.push(r.base); LOG.info('[GSX] installed', r.base, '->', dir); }
       else if(r.action==='updated'){ updated.push(r.base); LOG.info('[GSX] UPDATED', r.base, '('+r.why+')'); }
@@ -462,6 +463,28 @@ ipcMain.handle('gsx-move-to-backup', (_, {gsxFolder, file})=>{
     return r;
   }catch(e){ LOG.error('[GSX] move failed:', e.message); return {ok:false, error:e.message}; }
 });
+
+// v6.41.0: park / restore one airport's GSX profiles when its scenery is switched off / on.
+ipcMain.handle('gsx-park', (_, {gsxFolder, icao, park})=>{
+  try{
+    const dir=gsxResolveDir(gsxFolder);
+    const r=park ? GSXP.parkAirport(dir, icao, {parkedPath:GSX_PARKED()}) : GSXP.restoreParked(dir, {parkedPath:GSX_PARKED(), icao});
+    const n=park ? r.moved : r.restored;
+    if(n&&n.length) LOG.info('[GSX] '+(park?'parked ':'restored ')+icao+': '+n.join(', '));
+    if(r.conflicts&&r.conflicts.length) LOG.info('[GSX] '+icao+' already back in place, parked copy sent to backup: '+r.conflicts.join(', '));
+    if(r.errors&&r.errors.length) LOG.error('[GSX] park/restore '+icao+': '+r.errors.join('; '));
+    return r;
+  }catch(e){ LOG.error('[GSX] park/restore failed:', e.message); return {ok:false, error:e.message}; }
+});
+// Anything still parked from the last session (scenery "off" lasts one ABRP session) goes back at launch.
+function gsxRestoreAllParked(){
+  try{
+    if(!fs.existsSync(GSX_PARKED())) return;
+    let cfg={}; try{ cfg=JSON.parse(fs.readFileSync(CFG,'utf8')); }catch(e){}
+    const r=GSXP.restoreParked(gsxResolveDir(cfg.gsxFolder), {parkedPath:GSX_PARKED()});
+    if(r.restored.length||r.conflicts.length||r.errors.length) LOG.info('[GSX] launch: restored parked profiles: '+(r.restored.join(', ')||'none')+(r.conflicts.length?' | already in place: '+r.conflicts.join(', '):'')+(r.errors.length?' | errors: '+r.errors.join('; '):''));
+  }catch(e){ LOG.error('[GSX] launch restore failed:', e.message); }
+}
 
 const GSX_ARCHIVE_RE=/\.(zip|rar|7z)$/i;
 // Windows has no built-in .rar/.7z extractor — locate 7-Zip or WinRAR if installed.

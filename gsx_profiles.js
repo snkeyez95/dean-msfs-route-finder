@@ -114,6 +114,7 @@ function placeSet(files, dir, opts){
   opts = opts || {};
   const sha = opts.sha || (p => require('crypto').createHash('sha256').update(fs.readFileSync(p)).digest('hex'));
   const removed = removedSet(opts.removedPath);
+  const parked = parkedBases(opts.parkedPath);   // v6.41.0: parked while the airport's scenery is off
   const installed = walk(dir, 4);
   const findDest = base => installed.find(f => f.base.toLowerCase() === base.toLowerCase());
   const ordered = files.slice().sort((a, b) => (isIni(path.basename(a)) ? 0 : 1) - (isIni(path.basename(b)) ? 0 : 1));
@@ -122,6 +123,7 @@ function placeSet(files, dir, opts){
   for (const src of ordered){
     const base = path.basename(src);
     if (removed.has(base.toLowerCase())){ results.push({ base, action: 'skipped-removed' }); continue; }
+    if (parked.has(base.toLowerCase())){ results.push({ base, action: 'skipped-parked' }); continue; }
     const existing = findDest(base);
     if (!existing){
       fs.copyFileSync(src, path.join(dir, base));
@@ -258,6 +260,77 @@ function moveToBackup(dir, base, opts){
   return { ok: true, moved, backupDir: bk };
 }
 
+// ── v6.41.0 Park an airport's GSX profiles while its 3rd-party scenery is switched off ──────────────
+// A profile drawn for a payware layout (gates, pushback paths) misfires on the default airport — Dean's
+// sim froze mid-pushback at default KBOS with the FlyTampa profile active (2026-12-15). Parking moves
+// the airport's .ini/.py files OUT of the GSX tree (GSX reads subfolders) to <GSX>_parked\<ICAO>\ and
+// records where each came from, so restoring puts them back exactly. Not the removed list: parked files
+// come back automatically (turn the airport on again, tick it in My Airports, or the next ABRP launch).
+function parkDirFor(dir){ return path.join(path.dirname(dir), path.basename(dir) + '_parked'); }
+function parkedRead(p){ const r = readJson(p, {}); r.airports = (r && r.airports) || {}; return r; }
+function parkedBases(parkedPath){
+  const s = new Set(); if (!parkedPath) return s;
+  const r = parkedRead(parkedPath);
+  for (const k in r.airports) for (const e of r.airports[k]) s.add(String(e.base).toLowerCase());
+  return s;
+}
+function parkAirport(dir, icao, opts){
+  opts = opts || {};
+  const ICAO = String(icao || '').toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(ICAO)) return { ok: false, error: 'bad ICAO: ' + icao };
+  const files = walk(dir, 4).filter(f => /\.(ini|py)$/i.test(f.base) && icaoOf(f.base) === ICAO);
+  if (!files.length) return { ok: true, moved: [] };
+  const pdir = path.join(opts.parkDir || parkDirFor(dir), ICAO);
+  fs.mkdirSync(pdir, { recursive: true });
+  const r = parkedRead(opts.parkedPath); const list = r.airports[ICAO] = r.airports[ICAO] || [];
+  const moved = [], errors = [];
+  for (const f of files){
+    try {
+      let dest = path.join(pdir, f.base);
+      if (fs.existsSync(dest)) dest = path.join(pdir, f.base.replace(/(\.\w+)$/, '.' + Date.now() + '$1'));
+      fs.renameSync(f.abs, dest);
+      list.push({ base: f.base, rel: path.relative(dir, f.abs), parked: path.basename(dest), ts: new Date().toISOString() });
+      moved.push(f.base);
+    } catch (e){ errors.push(f.base + ': ' + e.message); }
+  }
+  writeJson(opts.parkedPath, r);
+  return { ok: errors.length === 0, moved, errors, parkDir: pdir };
+}
+// icao omitted → restore every parked airport (ABRP launch). A file already back in place (reinstalled
+// meanwhile) is never overwritten: the parked copy goes to the backup folder instead.
+function restoreParked(dir, opts){
+  opts = opts || {};
+  const r = parkedRead(opts.parkedPath);
+  const want = opts.icao ? [String(opts.icao).toUpperCase()] : Object.keys(r.airports);
+  const restored = [], conflicts = [], missing = [], errors = [];
+  for (const ICAO of want){
+    const list = r.airports[ICAO]; if (!list) continue;
+    const pdir = path.join(opts.parkDir || parkDirFor(dir), ICAO);
+    const keep = [];
+    for (const e of list){
+      const src = path.join(pdir, e.parked || e.base);
+      const dest = path.resolve(dir, e.rel || e.base);
+      const relChk = path.relative(dir, dest);
+      if (relChk.startsWith('..') || path.isAbsolute(relChk)){ errors.push(e.base + ': outside the GSX folder'); continue; }
+      if (!fs.existsSync(src)){ missing.push(e.base); continue; }
+      try {
+        if (fs.existsSync(dest)){
+          const bk = opts.backupDir || backupDirFor(dir); fs.mkdirSync(bk, { recursive: true });
+          fs.renameSync(src, path.join(bk, e.base.replace(/(\.\w+)$/, '.parked-' + Date.now() + '$1')));
+          conflicts.push(e.base);
+        } else {
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          fs.renameSync(src, dest);
+          restored.push(e.base);
+        }
+      } catch (err){ errors.push(e.base + ': ' + err.message); keep.push(e); }
+    }
+    if (keep.length) r.airports[ICAO] = keep; else { delete r.airports[ICAO]; try { fs.rmdirSync(pdir); } catch (e){} }
+  }
+  writeJson(opts.parkedPath, r);
+  return { ok: errors.length === 0, restored, conflicts, missing, errors };
+}
+
 // ── 4/5. Folders that hold GSX profiles but no MSFS package ────────────────────────────────────────
 // A scenery package has a manifest.json at its top (or one level down, for a wrapper like
 // "KLAS FlyTampa"). A folder with neither is not scenery — My Airports must not list it.
@@ -294,5 +367,5 @@ function editionsIn(fileList){
   return by;
 }
 
-module.exports = { compareDrop, isMsfsPackageDir, iniVersion, cmpVer, icaoOf, stemOf, iniMeta, placeSet, healthCheck, moveToBackup, backupDirFor,
+module.exports = { compareDrop, isMsfsPackageDir, iniVersion, cmpVer, icaoOf, stemOf, iniMeta, placeSet, healthCheck, moveToBackup, backupDirFor, parkAirport, restoreParked, parkDirFor, parkedBases,
   hasPackage, isProfileOnly, editionsIn, ledgerAdd, ledgerIndex, removedSet, removedAdd, removedDel, walk };

@@ -35,9 +35,9 @@ T('capture overrides dep/arr_scenery from real links', /sceneryActiveAt\(process
 // ── renderer: real route-card + toggle functions ──
 function sandbox(){
   let src = 'let S, window={api:{}};let LOG=[];function RLOG(m){LOG.push(m)}function alert(m){LOG.push("ALERT "+m)}\n'
-    + 'function aircraftGroupForType(){return null}function renderRoutes(){}function renderFreeRouteResults(){}function renderTripCard(){}function renderApts(){}function protectRoutePair(){}function gsxToast(){}\n';
+    + 'function aircraftGroupForType(){return null}function renderRoutes(){}function renderFreeRouteResults(){}function renderTripCard(){}function renderApts(){}function protectRoutePair(){}function gsxToast(){}async function gsxRefresh(){}\n';
   for (const n of ['rowPkgItems', 'rowLinkNames', 'rowLinked', 'sceneryBtnHtml']) src += X.grab(n, html) + '\n';
-  for (const n of ['doActivateScenery', 'doToggleAirport']) src += 'async ' + X.grab(n, html) + '\n';
+  for (const n of ['gsxParkFor', 'doActivateScenery', 'doToggleAirport']) src += 'async ' + X.grab(n, html) + '\n';
   src += 'return {set:(s,w)=>{S=s;window.api=w},sceneryBtnHtml,doActivateScenery,doToggleAirport,log:()=>LOG};';
   return new Function(src)();
 }
@@ -45,6 +45,7 @@ const R = sandbox();
 let linked = new Set();
 const api = {
   saveConfig(){},
+  async gsxPark(){ return { ok:true, moved:[], restored:[] }; },
   async activateScenery(o){ const c = []; o.items.forEach(it => { if (!linked.has(it.name)) { linked.add(it.name); c.push(it.name); } }); return { ok:true, created:c, skipped:[] }; },
   async deactivateScenery(o){ const r = o.folders.filter(n => linked.has(n)); r.forEach(n => linked.delete(n)); return { ok:true, removed:r }; },
 };

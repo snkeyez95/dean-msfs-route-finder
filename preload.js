@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   gsxInstallDropped:  (o)   => ipcRenderer.invoke('gsx-install-dropped', o),
   gsxHealth:          (o)   => ipcRenderer.invoke('gsx-health', o),
   gsxMoveToBackup:    (o)   => ipcRenderer.invoke('gsx-move-to-backup', o),
+  gsxPark:            (o)   => ipcRenderer.invoke('gsx-park', o),
   loadConfig:         ()    => ipcRenderer.invoke('load-config'),
   saveConfig:         (c)   => ipcRenderer.invoke('save-config', c),
   siFetchPage:        (o)   => ipcRenderer.invoke('si-fetch-page', o),

@@ -346,7 +346,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 </style></head><body>
 <div id="gsx-toast"></div>
 <div class="tbar">
-  <div class="tname">A Better Route Planner &mdash; v6.40.0</div>
+  <div class="tname">A Better Route Planner &mdash; v6.41.0</div>
   <button class="launch-btn" onclick="launchMSFS()" title="Launch MSFS 2024 via Steam (no storefront)">&#9654; Launch MSFS</button>
   <div id="cap-badge" onclick="sw('perf')" title="A performance capture is active — it runs independently of ABRP and files automatically when you close the sim." style="display:none;align-items:center;gap:7px;margin-left:10px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb, var(--acc) 16%, transparent);border:1px solid var(--acc);color:var(--acc);font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer">
     <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;animation:cappulse 1.4s ease-in-out infinite"></span>
@@ -395,7 +395,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 <div class="sidebar">
   <div class="sb-brand">
     <div class="sb-brand-name">A Better&nbsp;<span class="acc">Route Planner</span></div>
-    <div class="sb-ver">v6.40.0</div>
+    <div class="sb-ver">v6.41.0</div>
   </div>
   <div class="sb-nav">
     <div class="sb-item active" data-tab="dashboard" onclick="sw('dashboard')"><span class="sb-ic">&#9726;</span> Dashboard</div>
@@ -2661,7 +2661,7 @@ async function togA(icao,checked){
   if(!S.cfg.communityFolder){alert('Set your Community folder in Settings → Sim Integration first.');renderApts();return;}
   // Link/unlink every package of every folder for this ICAO (an ICAO can own >1 folder, and a folder
   // can be a wrapper of >1 package, e.g. KLAS FlyTampa = airport + city).
-  if(S.sceneryOff)S.sceneryOff.delete(icao);   // v6.40.0: a My Airports tick/untick is your new choice
+  if(S.sceneryOff&&S.sceneryOff.has(icao)){S.sceneryOff.delete(icao);gsxParkFor(icao,false);}   // v6.40.0: a My Airports tick/untick is your new choice; v6.41.0: its GSX profile comes back
   const rows=S.allRows.filter(r=>r.icao===icao&&r.selected!==false);
   if(!rows.length)return;
   const items=rows.flatMap(rowPkgItems);
@@ -4887,6 +4887,20 @@ async function doDeactivateScenery(dep,arr){
 // v6.40.0 (Dean 2026-12-14): switch ONE airport's scenery on or off from the route card — e.g. fly a
 // route where you own the payware but want the default airport this time. "Off" is remembered for this
 // ABRP session so Activate and Launch + Capture leave it off; every link is removed at quit anyway.
+// v6.41.0: the airport's GSX profile follows its scenery. A profile drawn for the payware layout
+// (gates, pushback paths) misfires on the default airport — Dean's sim froze mid-pushback at default
+// KBOS with the FlyTampa profile active. Off → park it (GSX uses its own default data); on → restore.
+async function gsxParkFor(icao,park){
+  try{
+    const r=await window.api.gsxPark({gsxFolder:S.cfg.gsxFolder||'',icao,park});
+    if(!r)return;
+    if(r.ok===false&&r.error){RLOG('[GSX] '+(park?'park':'restore')+' '+icao+' failed: '+r.error);return;}
+    const n=park?(r.moved||[]):(r.restored||[]);
+    if(n.length){RLOG('[GSX] '+(park?'Parked ':'Restored ')+icao+' profile: '+n.join(', '));gsxToast(park?'GSX profile for '+icao+' parked: GSX uses its default airport data':'GSX profile for '+icao+' restored');}
+    if(r.errors&&r.errors.length)gsxToast('GSX profile for '+icao+': '+r.errors[0]);
+    await gsxRefresh();
+  }catch(e){RLOG('[GSX] park/restore '+icao+' error: '+e.message);}
+}
 async function doToggleAirport(icao,want){
   if(!S.cfg.communityFolder){alert('Set your Community folder in Settings → Sim Integration first.');return;}
   const rows=S.allRows.filter(r=>r.icao===icao&&r.selected!==false);
@@ -4898,11 +4912,13 @@ async function doToggleAirport(icao,want){
     if(!res||!res.ok){alert('Turning off '+icao+' failed: '+(res&&res.error||'unknown error'));return;}
     res.removed.forEach(n=>junctions.delete(n)); S.sceneryOff.add(icao);
     RLOG('[SCENE] Switched off '+icao+': '+res.removed.join(', '));
+    await gsxParkFor(icao,true);
   } else {
     const res=await window.api.activateScenery({items:rows.flatMap(rowPkgItems),libraryFolder:S.folderPath,communityFolder:S.cfg.communityFolder});
     if(!res||!res.ok){alert('Turning on '+icao+' failed: '+(res&&res.error||'unknown error'));return;}
     res.created.forEach(n=>junctions.add(n)); res.skipped.forEach(n=>junctions.add(n)); S.sceneryOff.delete(icao);
     RLOG('[SCENE] Switched on '+icao+': '+res.created.join(', '));
+    await gsxParkFor(icao,false);
   }
   S.cfg.activeJunctions=[...junctions]; window.api.saveConfig(S.cfg);
   renderRoutes();if(S.freeRouteMode)renderFreeRouteResults();renderTripCard();renderApts();
@@ -9669,5 +9685,5 @@ async function downloadCommunityRoutes(){
 
 </script><div style="position:fixed;bottom:8px;right:12px;font-size:10px;color:var(--ink3);
   font-family:'JetBrains Mono',monospace;letter-spacing:.05em;z-index:9999;
-  pointer-events:none;">v6.40.0</div>
+  pointer-events:none;">v6.41.0</div>
 </body></html>
