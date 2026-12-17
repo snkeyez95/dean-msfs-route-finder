@@ -320,6 +320,8 @@ Key log prefixes:
 ## Changelog
 
 ```
+v6.42.0 NEW: SORT BY SNOW. Plan a Flight has a new sort, "Snow (both ends first)": routes with snow falling at both airports come first, then snow at one end, then the rest; heavier snow ranks higher within each group. The weather pill shows ❄ (one end) or ❄❄ (both ends), and its tooltip names the snowy airport. Counts falling snow, snow showers, snow grains and blowing snow from the live METAR; freezing rain and ice pellets do not count, and reports over 3 hours old are ignored. Also works in Free Route.
+
 v6.41.0 NEW: THE GSX PROFILE FOLLOWS THE SCENERY. Turning an airport's scenery off from the route card now also parks its GSX profile (moved out of the GSX folder to GSX\MSFS_parked), so GSX uses its own default data for the stock airport instead of gates and pushback paths drawn for the payware layout. Turning the airport back on, ticking it in My Airports, or the next ABRP launch puts the profile back exactly where it was. Scan Now never reinstalls a parked profile. Why: the sim froze mid-pushback at default KBOS with the FlyTampa KBOS profile active.
 v6.40.0 NEW: TURN ONE AIRPORT'S SCENERY ON OR OFF FROM THE ROUTE CARD. Each owned airport on a route card now has its own "turn off" / "turn on" link, so you can fly a route with the default airport even though you own payware for it. A switched-off airport stays off for the rest of the ABRP session: Activate skips it and Launch + Capture no longer warns about it. Activate and Remove work as before. FIX: a flight is tagged "3rd-party scenery" only when that scenery was actually linked into Community at takeoff, not just owned (KPVD-KDCA was tagged payware although KDCA was not in use).
 

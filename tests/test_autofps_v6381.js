@@ -22,7 +22,9 @@ console.log('1. both log formats');
 
 console.log("2. Dean's real AutoFPS logs (read-only)");
 const LOGD = path.join(process.env.APPDATA || '', 'MSFS_AutoFPS', 'log');
-const newest = fs.existsSync(LOGD) ? fs.readdirSync(LOGD).filter(n => /\.log$/.test(n)).sort().pop() : null;
+// newest log that actually holds a flight: AutoFPS also writes a log when opened without the sim (no samples)
+const newest = fs.existsSync(LOGD) ? fs.readdirSync(LOGD).filter(n => /\.log$/.test(n)).sort().reverse()
+  .find(n => /UpdateVariables/.test(fs.readFileSync(path.join(LOGD, n), 'utf8'))) || null : null;
 if (newest) {
   const s = A.parseTrace(fs.readFileSync(path.join(LOGD, newest), 'utf8'), 0, 9e12);
   T('newest log ' + newest + ': ' + s.length + ' samples, every one with a CPU value', s.length > 50 && s.every(x => x.dom != null), s.filter(x => x.dom == null).length + ' missing');

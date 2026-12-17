@@ -346,7 +346,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 </style></head><body>
 <div id="gsx-toast"></div>
 <div class="tbar">
-  <div class="tname">A Better Route Planner &mdash; v6.41.0</div>
+  <div class="tname">A Better Route Planner &mdash; v6.42.0</div>
   <button class="launch-btn" onclick="launchMSFS()" title="Launch MSFS 2024 via Steam (no storefront)">&#9654; Launch MSFS</button>
   <div id="cap-badge" onclick="sw('perf')" title="A performance capture is active — it runs independently of ABRP and files automatically when you close the sim." style="display:none;align-items:center;gap:7px;margin-left:10px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb, var(--acc) 16%, transparent);border:1px solid var(--acc);color:var(--acc);font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer">
     <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;animation:cappulse 1.4s ease-in-out infinite"></span>
@@ -395,7 +395,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 <div class="sidebar">
   <div class="sb-brand">
     <div class="sb-brand-name">A Better&nbsp;<span class="acc">Route Planner</span></div>
-    <div class="sb-ver">v6.41.0</div>
+    <div class="sb-ver">v6.42.0</div>
   </div>
   <div class="sb-nav">
     <div class="sb-item active" data-tab="dashboard" onclick="sw('dashboard')"><span class="sb-ic">&#9726;</span> Dashboard</div>
@@ -567,6 +567,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
         <option value="dist">Sort: Distance</option>
         <option value="wx-worst">Sort: Worst weather</option>
         <option value="wx-best">Sort: Best weather</option>
+        <option value="snow">Sort: Snow (both ends first)</option>
         <option value="reliable">Sort: Most reliable</option>
       </select>
       <button class="btn bg bsm" id="normal-export" onclick="exportCSV()" style="margin-left:auto">&#11015; Export CSV</button>
@@ -3729,6 +3730,7 @@ function getRoutes(){
     if(srt==='airline')return(a.airline||'').localeCompare(b.airline||'');
     if(srt==='dist')return(routeNm(a)||0)-(routeNm(b)||0);
     if(srt==='reliable')return(b.times_seen||0)-(a.times_seen||0);
+    if(srt==='snow'){const d=snowCmp(a,b);if(d)return d;}
     if(srt==='wx-worst'||srt==='wx-best'){
       // Stale observations (>3h — e.g. airports that don't report overnight) can't be trusted to
       // rank an airport "best" OR "worst": park them at a middling score so fresh data wins the
@@ -4146,6 +4148,7 @@ function getFreeRouteResults(){
     if(srt==='airline')return(a.airline||'').localeCompare(b.airline||'');
     if(srt==='dist')return(routeNm(a)||0)-(routeNm(b)||0);
     if(srt==='reliable')return(b.times_seen||0)-(a.times_seen||0);
+    if(srt==='snow'){const d=snowCmp(a,b);if(d)return d;}
     if(srt==='wx-worst'||srt==='wx-best'){
       // Stale observations (>3h — e.g. airports that don't report overnight) can't be trusted to
       // rank an airport "best" OR "worst": park them at a middling score so fresh data wins the
@@ -7380,6 +7383,38 @@ function scoreMETAR(m){
   return Math.max(0,Math.round(s));
 }
 
+// ❄ v6.42.0 (Dean 2026-12-17, winter ops): how much snow a METAR is reporting right now. 0 = none.
+// Falling snow by intensity (-SN 1 · SN 2 · +SN 3, showers/thunder-snow count the same), snow grains 1,
+// blowing/drifting snow 1, snow in the vicinity 0.5. Observations over 3 h old count as 0 — an
+// overnight-silent airport mustn't claim snow it may no longer have. Freezing rain and ice pellets
+// are NOT snow and don't count.
+function snowLevel(m){
+  if(!m)return 0;
+  const age=metarObsAgeMin(m);
+  if(age!=null&&age>METAR_STALE_MIN)return 0;
+  let s=0;
+  for(const tok of (m.wxString||'').toUpperCase().split(/\s+/).filter(Boolean)){
+    const g=/^(\+|-|VC)?((?:MI|PR|BC|DR|BL|SH|TS|FZ)*)((?:[A-Z]{2})*)$/.exec(tok);
+    if(!g)continue;
+    const ph=(g[3]||'').match(/.{2}/g)||[];
+    const inten=g[1]||'',desc=g[2]||'';
+    if(!ph.includes('SN')&&!ph.includes('SG'))continue;
+    if(inten==='VC'){s+=0.5;continue;}
+    if(ph.includes('SN')&&/BL|DR/.test(desc)&&ph.length===1){s+=1;continue;}   // blowing/drifting only, none falling
+    if(ph.includes('SN'))s+=inten==='+'?3:inten==='-'?1:2;
+    else s+=1;                                                                     // snow grains
+  }
+  return s;
+}
+// Sort key for "Snow (both ends first)": routes with snow at BOTH ends, then at one end, then none;
+// within each group, heavier snow first.
+function snowCmp(a,b){
+  const lv=ic=>snowLevel(S.metarCache[(ic||'').toUpperCase()]);
+  const da=lv(a.departure_airport),aa=lv(a.arrival_airport),db=lv(b.departure_airport),ab=lv(b.arrival_airport);
+  const ea=(da>0)+(aa>0),eb=(db>0)+(ab>0);
+  if(eb!==ea)return eb-ea;
+  return (db+ab)-(da+aa);
+}
 function getWorstCategory(depICAO,arrICAO){
   const rank={LIFR:4,IFR:3,MVFR:2,VFR:1};
   const m1=S.metarCache[(depICAO||'').toUpperCase()];
@@ -7408,7 +7443,11 @@ function getWxPill(r,idx){
     const bg=combined<=2?'#1a3a1a':combined<=6?'#0a1a3a':combined<=12?'#2a1a00':combined<=18?'#2a1000':'#2a0a0a';
     if(idx<3)console.log('[WX] Row render: dep='+r.departure_airport+' depHit='+(!!dep)+' arr='+r.arrival_airport+' arrHit='+(!!arr)+' combined='+combined);
     if(!dep&&!arr)return '<span style="color:#444;font-size:10px;font-family:monospace;pointer-events:none;min-width:86px;display:inline-block;text-align:center">&#9679; N/A</span>';
-    return '<span style="background:'+bg+';color:'+tc+';border:0.5px solid '+tc+'44;font-family:monospace;font-size:10px;padding:3px 8px;border-radius:20px;white-space:nowrap;pointer-events:none;min-width:86px;display:inline-block;text-align:center" title="Dep: '+ds+' + Arr: '+as+' = Combined: '+combined+'">&#9679; '+(worstCat||'VFR')+' '+combined+'</span>';
+    // ❄ marker when either end is reporting snow (a symbol, not a colour — readable for everyone)
+    const sd=snowLevel(dep)>0,sa=snowLevel(arr)>0;
+    const snowTip=sd&&sa?' · Snow at both ends':sd?' · Snow at departure ('+r.departure_airport+')':sa?' · Snow at arrival ('+r.arrival_airport+')':'';
+    const snowMark=sd&&sa?'&#10052;&#10052; ':sd||sa?'&#10052; ':'';
+    return '<span style="background:'+bg+';color:'+tc+';border:0.5px solid '+tc+'44;font-family:monospace;font-size:10px;padding:3px 8px;border-radius:20px;white-space:nowrap;pointer-events:none;min-width:86px;display:inline-block;text-align:center" title="Dep: '+ds+' + Arr: '+as+' = Combined: '+combined+snowTip+'">'+snowMark+'&#9679; '+(worstCat||'VFR')+' '+combined+'</span>';
   }catch(e){
     console.error('[WX] getWxPill error:',e.message);
     RLOG('[WX] getWxPill error: '+e.message);
@@ -9685,5 +9724,5 @@ async function downloadCommunityRoutes(){
 
 </script><div style="position:fixed;bottom:8px;right:12px;font-size:10px;color:var(--ink3);
   font-family:'JetBrains Mono',monospace;letter-spacing:.05em;z-index:9999;
-  pointer-events:none;">v6.41.0</div>
+  pointer-events:none;">v6.42.0</div>
 </body></html>
