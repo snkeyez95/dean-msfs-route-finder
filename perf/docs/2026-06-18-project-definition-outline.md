@@ -1,3 +1,6 @@
+> Historical (June 2026): describes the standalone tool before it moved into ABRP. Paths and
+> files below are as they were then; the folder has since been archived.
+
 # MSFS 2024 Performance Logger — Project Definition & Integration Handoff
 *Written June 18, 2026 · for handing this project to another Claude session*
 
