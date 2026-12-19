@@ -93,6 +93,33 @@ Never modify config.json, dean_msfs_debug.log, or community_routes.json directly
 
 ---
 
+## End-of-session backup
+
+Before a session ends (Dean says he's done, or a long piece of work wraps up), make sure
+Claude's notes are backed up to GitHub:
+
+1. Run `node tools\sync-notes.js`. It copies the live roadmap and all memory files from
+   %USERPROFILE%\.claude into docs\notes\ (roadmap.md + memory\). This is the ONLY backup
+   location for them. Do not create docs\claude-memory\ or any second copy.
+2. If docs\notes\ changed, commit and push it:
+   `git add docs/notes && git commit -m "docs: notes sync" && git push`
+   (Co-Authored-By line as usual). Nothing changed = nothing to commit; say so in one line.
+3. Run `git status`. If anything else is uncommitted (code, docs, anything outside
+   docs\notes\), tell Dean what it is and offer to commit it. Don't commit it unasked.
+4. Flight data is NOT part of this step. The app backs up Sessions\ and its settings to
+   D:\Claude_ABRP_Log BU after every flight on its own.
+5. Confirm GitHub matches: `git fetch`, then check HEAD equals origin/main and
+   `git status` is clean. Report it in one line ("GitHub is up to date"), or say exactly
+   what doesn't match.
+
+Note: tools\sync-notes.js works out which memory folder to back up from the project's own
+path (every non-letter/number becomes "-"), so moving or renaming this folder keeps the
+script pointed at the right place. Claude's memory folder does NOT move with it, though:
+after a move, copy %USERPROFILE%\.claude\projects\<old key>\memory to the new key before
+the next sync, or the backup starts from an empty memory.
+
+---
+
 ## Response Style
 
 ### Reporting on completed work

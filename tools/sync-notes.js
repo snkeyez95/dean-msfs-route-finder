@@ -13,8 +13,10 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const HOME = process.env.USERPROFILE || process.env.HOME || '';
 const CLAUDE = path.join(HOME, '.claude');
-// The per-project folder name is the project path with separators replaced by dashes.
-const PROJ_KEY = 'C--Users-MultiBotPC-Desktop-DeanMSFS-v2';
+// The per-project folder name is the project path with every non-letter/number replaced by
+// a dash (C:\Users\...\DeanMSFS_v2 -> C--Users-...-DeanMSFS-v2). Worked out from this
+// script's own location, so moving or renaming the project keeps it pointed at the right folder.
+const PROJ_KEY = ROOT.replace(/[^A-Za-z0-9]/g, '-');
 const OUT = path.join(ROOT, 'docs', 'notes');
 
 const SOURCES = [
