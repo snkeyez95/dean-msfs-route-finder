@@ -19,7 +19,7 @@ GitHub repo: https://github.com/snkeyez95/dean-msfs-route-finder
 
 - PC: Windows, runs as Administrator
 - Scenery folder: C:\Users\MultiBotPC\Documents\MSFS\Scenery
-- App folder: C:\Users\MultiBotPC\Desktop\DeanMSFS_v2
+- App folder: C:\Users\MultiBotPC\Documents\Claude\projects\abrp
 - Node.js: v18.18.2 / Electron: 28.3.3
 - Sim aircraft: Fenix A319, Fenix A320, Fenix A321, PMDG 737-800
 
