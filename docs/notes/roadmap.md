@@ -1,3 +1,15 @@
+# v6.43.0 — FULL AUDIT CLEAN-UP (Dean 2026-12-19)
+> BUILT (awaiting release.bat). Dean asked for a full audit (bugs / stale docs / efficiency / declutter) and approved all of it, noting he flies SayIntentions now, not vPilot. Removed the vPilot auto-start watcher (20 s hidden PowerShell all session) + its Settings row. Capture badge (7 s) spawns nothing; sim-close watcher async. lib/junctions.js: broken Community links detected/removed/replaced. Airspace auto-refresh at 28 days. SI text escaped. Installer excludes tools/.claude/*.md/*.bat. Dead code out: Settings Lab back end, display-res leftover, Python fallback, tools/port-watch, legacy config migration. Flight logs backed up to D: (145/145 verified) then older raw captures gzipped. tests/test_v6430_audit.js 47/47; 62 suites green. Docs/memory refreshed (README title was v6.13.18).
+
+# v6.42.0 — PLAN A FLIGHT: SORT BY SNOW (Dean 2026-12-17)
+> RELEASED. New sort "Snow (both ends first)" + snowflake marker on the weather pill.
+
+# v6.41.0 — SCENERY OFF ALSO PARKS ITS GSX PROFILE (Dean 2026-12-15)
+> RELEASED. Turning an airport's scenery off parks its GSX profile; restored on turn-on, My Airports tick, or next launch.
+
+# v6.40.0 — PER-AIRPORT SCENERY TOGGLE ON THE ROUTE CARD (Dean 2026-12-14)
+> RELEASED. Turn one airport's scenery on/off from the route card; 3rd-party scenery tag only when actually linked.
+
 # v6.39.0 — GPU TEMPERATURE + CPU CLOCK PER FLIGHT (Dean 2026-12-04)
 > BUILT (awaiting release.bat). vram.js probes then streams temperature.gpu + clocks_throttle_reasons.active in the SAME nvidia-smi process (falls back to the old query if the driver rejects the fields, so the VRAM line is never lost). telemetry.js reads \Processor Information(_Total)\% Processor Performance × Processor Frequency = effective CPU MHz. Telemetry columns + gpu_temp_c, gpu_throttle (hex), cpu_mhz. NEW thermal.js → summary.settings.thermal + debrief "Temps & clocks" line (bad tone only when GPU heat-limited ≥10 s or CPU under load <85% of normal ≥30 s; loading-screen idle downclock ignored via sys_cpu ≥15%). Chart chips "GPU temp" (yCpu axis, coral) + "CPU clock" (own yClk axis, sky blue), hidden by default (cfxThermSeen one-time hide). CPU temperature deliberately NOT logged (needs LibreHardwareMonitor). tests/test_thermal_v639.js 19/19 incl. real KDEN-KMSP filed end-to-end; test_udp_ports/test_focus/test_chart_window updated for the 3 new columns; board green; chips + hover readout checked in the browser pane. Dean wants it "maybe not long term". NEXT (Dean): look at his FanControl setup — in ABRP or a new project (undecided).
 

@@ -61,8 +61,9 @@ T('   firmest touchdown still reported (fpm -300)', land([]).touchdown_fpm === -
 const S = path.join(X.APP_DATA, 'Sessions');
 const dir = path.join(S, '2026-10-30', '0946_TLOD100_OLOD120');
 if (fs.existsSync(path.join(dir, 'summary.json'))) {
+  const FT = fs.existsSync(path.join(dir, 'frametimes.csv')) ? 'frametimes.csv' : 'frametimes.csv.gz';   // v6.43.0: may be archived
   const hash = f => crypto.createHash('sha1').update(fs.readFileSync(path.join(dir, f))).digest('hex');
-  const before = ['summary.json', 'frametimes.csv', 'telemetry.csv'].map(hash);
+  const before = ['summary.json', FT, 'telemetry.csv'].map(hash);
   const summary = JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8'));
   const ext = B.computeExt(dir, summary);
   const p = ext.phases, sp = summary.smoothness.phases;
@@ -84,7 +85,7 @@ if (fs.existsSync(path.join(dir, 'summary.json'))) {
   let htmlOld = '';
   try { htmlOld = buildReport(summary.session_id, summary.settings, summary.smoothness, summary.vram, [16,17,16], [16,16,17], dir, summary.driver_version, summary.sim_version, []); } catch (e) {}
   T('   …which the as-captured data could not show (before: no row, "1 bounce")', !/title="Arrival taxi[^"]*frames/.test(htmlOld) && /1 bounce/.test(htmlOld));
-  const after = ['summary.json', 'frametimes.csv', 'telemetry.csv'].map(hash);
+  const after = ['summary.json', FT, 'telemetry.csv'].map(hash);
   T('   originals byte-identical (summary/frametimes/telemetry)', before.join() === after.join());
   try { fs.unlinkSync(tmp); } catch (_) {}
 } else T('real flight not present — skipped', true);

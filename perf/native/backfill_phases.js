@@ -48,7 +48,7 @@ const r1 = n => Math.round(n * 10) / 10;
 // exact array the capture kept. Flights with no recorded anchor keep the teardown heuristic.
 function readTrimmedFt(dir, summary) {
   const raw = path.join(dir, 'frametimes.csv');
-  if (!fs.existsSync(raw)) return null;
+  if (!require('./report_charts.js').rawCsvExists(raw)) return null;   // v6.43.0: archived .gz counts
   let ft; try { ({ ft } = readChronological(raw)); } catch (_) { return null; }
   [ft] = trimHead(ft, [], [], HEAD);
   const sm = (summary && summary.smoothness) || {};

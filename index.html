@@ -346,7 +346,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 </style></head><body>
 <div id="gsx-toast"></div>
 <div class="tbar">
-  <div class="tname">A Better Route Planner &mdash; v6.42.0</div>
+  <div class="tname">A Better Route Planner &mdash; v6.43.0</div>
   <button class="launch-btn" onclick="launchMSFS()" title="Launch MSFS 2024 via Steam (no storefront)">&#9654; Launch MSFS</button>
   <div id="cap-badge" onclick="sw('perf')" title="A performance capture is active — it runs independently of ABRP and files automatically when you close the sim." style="display:none;align-items:center;gap:7px;margin-left:10px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb, var(--acc) 16%, transparent);border:1px solid var(--acc);color:var(--acc);font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer">
     <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;animation:cappulse 1.4s ease-in-out infinite"></span>
@@ -395,7 +395,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 <div class="sidebar">
   <div class="sb-brand">
     <div class="sb-brand-name">A Better&nbsp;<span class="acc">Route Planner</span></div>
-    <div class="sb-ver">v6.42.0</div>
+    <div class="sb-ver">v6.43.0</div>
   </div>
   <div class="sb-nav">
     <div class="sb-item active" data-tab="dashboard" onclick="sw('dashboard')"><span class="sb-ic">&#9726;</span> Dashboard</div>
@@ -1394,7 +1394,6 @@ window.addEventListener('DOMContentLoaded',async()=>{
   document.documentElement.setAttribute('data-theme',S.cfg.theme||'dark');
   applyNavOrder(); initNavDnd();   // restore the user's sidebar order + enable drag-to-reorder
   setTimeout(spCheckNudges, 6000); // v6.28.0: menu badge when an experiment is waiting for Keep/Revert
-  startVpilotWatch();              // if 'auto-start Live ATC with vPilot' is on, begin watching
   if(S.cfg.resolvedAirports){Object.entries(S.cfg.resolvedAirports).forEach(([k,v])=>{AI[k]=v;COMMERCIAL_EXTRA.add(k);});}
   if(S.cfg.folder){S.folderPath=S.cfg.folder;setFD(S.cfg.folder);document.getElementById('scan-btn').disabled=false;}
   // Initialise myFleet only when the key is absent from config (first run, or
@@ -4656,7 +4655,7 @@ function renderTripCard(){
         <div class="rp" style="${textStyle}">${leg.dep}${depInLib?libTag:''}&thinsp;&rarr;&thinsp;${leg.arr}${arrInLib?libTag:''}</div>
         <div class="rc">${frAptCity(leg.dep)||frAptName(leg.dep)||leg.dep} &rarr; ${frAptCity(leg.arr)||frAptName(leg.arr)||leg.arr}</div>
       </td>
-      <td style="padding:10px 8px;vertical-align:middle"><div class="ra" style="${textStyle}">${airline||'&mdash;'}</div></td>
+      <td style="padding:10px 8px;vertical-align:middle"><div class="ra" style="${textStyle}">${airline?esc(airline):'&mdash;'}</div></td>
       <td style="font-size:13px;color:var(--acc);font-family:'JetBrains Mono',monospace;padding:10px 8px;vertical-align:middle">${simLbl}</td>
       <td style="text-align:center;vertical-align:middle;padding:0 6px">${wxPill}</td>
       <td style="font-size:12px;color:var(--ink2);padding:10px 8px;vertical-align:middle">${dist}</td>
@@ -4684,8 +4683,8 @@ function renderTripCard(){
       <div class="dp-grid">
         <div class="dp-sec">
           <div class="dp-st">Flight Info</div>
-          <div class="dpr"><span class="dl">Airline</span><span class="dv2">${route.airline||'&mdash;'}</span></div>
-          <div class="dpr"><span class="dl">Callsign</span><span class="dv2 a">${route.callsign||'&mdash;'}</span></div>
+          <div class="dpr"><span class="dl">Airline</span><span class="dv2">${route.airline?esc(route.airline):'&mdash;'}</span></div>
+          <div class="dpr"><span class="dl">Callsign</span><span class="dv2 a">${route.callsign?esc(route.callsign):'&mdash;'}</span></div>
           <div class="dpr"><span class="dl">Aircraft</span><span class="dv2" style="color:var(--grn)">${route.aircraft_type} &mdash; ${simLbl}</span></div>
           <div class="dpr"><span class="dl">Gates</span><span class="dv2 b">${gates}</span></div>
           <div class="dpr"><span class="dl">First seen</span><span class="dv2">${fmtFirstSeen(route.first_seen)}</span></div>
@@ -5540,7 +5539,7 @@ function renderBaseline(){
 // before/after card appears — deltas judged against ±1σ of the before-run flights, the same honesty
 // device the Lab used. Fixed-TLOD and AutoFPS flights live in separate lanes (never pooled); the
 // AutoFPS lane also fingerprints the AutoFPS Min/Max TLOD config, so a cap change gets a card too.
-// lab.js/lab_report.js stay in the repo, dormant.
+// (lab.js / lab_report.js were removed in v6.43.0 — nothing called them; they live on in git history.)
 let _abData=null,_abWatch=null;
 const _LABV={
   free:      {c:'var(--grn)', bg:'rgba(50,215,75,.10)',  t:'FREE UPGRADE'},
@@ -6577,7 +6576,7 @@ function renderQlAppList(){
   if(!apps.length){list.innerHTML='<div style="font-size:12px;color:var(--ink3);font-family:\'Inter\',sans-serif">No apps configured yet.</div>';return;}
   list.innerHTML=apps.map((a,i)=>`<div style="display:flex;align-items:center;gap:6px">
     <input type="checkbox" ${a.autoStart!==false?'checked':''} onchange="toggleCompanionAutoStart(${i})" style="flex-shrink:0;cursor:pointer;accent-color:var(--acc)" title="Launch this app with MSFS (uncheck to skip it for a flight)">
-    <span style="flex:0 0 100px;font-size:12px;color:var(--ink1);font-family:'Inter',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${a.autoStart===false?'opacity:.45':''}" title="${a.name}">${a.name}</span>
+    <span style="flex:0 0 100px;font-size:12px;color:var(--ink1);font-family:'Inter',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${a.autoStart===false?'opacity:.45':''}" title="${esc(a.name)}">${esc(a.name)}</span>
     <span style="flex:1;font-size:11px;color:var(--ink3);font-family:'JetBrains Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${a.autoStart===false?'opacity:.45':''}" title="${a.path}">${a.path}</span>
     <label style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink2);font-family:'Inter',sans-serif;cursor:pointer;white-space:nowrap" title="Automatically close this app when MSFS closes">
       <input type="checkbox" ${a.closeOnSimExit?'checked':''} onchange="toggleCompanionClose(${i})" style="cursor:pointer"> close on sim exit
@@ -7832,7 +7831,7 @@ function datisActiveRwy(icao,side){
   const rwys=extractRunways(block.text,(icao||'').toUpperCase(),side);
   return rwys.length?rwys[0]:null;
 }
-function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 
 // fetch + render D-ATIS into the expanded panel. prefix:''|'fr'|'tp', side:'dep'|'arr'
 // v6.32.1: track each airport's ATIS load while it runs, so Open in SimBrief can wait for the active
@@ -8019,7 +8018,7 @@ async function _fetchDatisInner(icao,idx,side,prefix){
 // the fully-populated object so toggles can write straight to it.
 function vCfg(){
   if(!S.cfg.vatsim) S.cfg.vatsim={};
-  const v=S.cfg.vatsim, d={enabled:false,cid:'',weatherButton:true,autoStartVpilot:false,autoAtis:true,atisSource:''};
+  const v=S.cfg.vatsim, d={enabled:false,cid:'',weatherButton:true,autoAtis:true,atisSource:''};
   for(const k in d) if(v[k]===undefined) v[k]=d[k];
   v.overlay=Object.assign({enabled:true,freqChange:true,newController:true,handoff:true,connectionLost:true,loggingStarted:true,landing:true}, v.overlay||{});
   v.sound=Object.assign({freqChange:true,newController:false,handoff:false,connectionLost:false}, v.sound||{});
@@ -8047,7 +8046,6 @@ function renderVatsimSettings(){
   h+=row('Chime on handoff', v.sound.handoff, "vSet('sound.handoff',this.checked)");
   h+=row('Chime on connection lost', v.sound.connectionLost, "vSet('sound.connectionLost',this.checked)");
   h+=hdr('Behavior');
-  h+=row('Auto-start Live mode when vPilot is running', v.autoStartVpilot, "vSetAutoVpilot(this.checked)", '(links the pilot client to Live ATC)');
   h+=row('&ldquo;VATSIM&rdquo; button on weather cards', v.weatherButton, "vSet('weatherButton',this.checked)");
   h+=row('Auto-show '+(atisSourceResolved()==='si'?'SI':'VATSIM')+' ATIS when it’s available', v.autoAtis, "vSet('autoAtis',this.checked)", '(otherwise click the button on the weather card)');
   h+='<div style="font-size:11px;color:var(--ink4);padding:2px 0 2px">Plan-a-Flight ATIS source (VATSIM vs SayIntentions) + your SI key live in the <b>Live ATC</b> tab.</div>';
@@ -8923,7 +8921,7 @@ async function latcPoll(){
       LATC._simCheck=true;
       window.api.msfsRunning().then(run=>{
         LATC._simCheck=false;
-        if(!run && LATC.on){ RLOG('[VATSIM] MSFS closed — stopping Live ATC'); latcToggle(false,true); }
+        if(!run && LATC.on){ RLOG('[VATSIM] MSFS closed — stopping Live ATC'); latcToggle(false); }
       }).catch(()=>{ LATC._simCheck=false; });
     }
   } else LATC._notLive=0;
@@ -9095,41 +9093,16 @@ function latcPushOverlay(){
   // recommendFreq gets the hysteresis hint. enroute = not in field mode.
   LATC._fieldMode = (rec.phase!=='enroute');
 }
-async function latcToggle(on,auto){
+// v6.43.0: the vPilot auto-start watcher is gone (Dean flies SayIntentions now; its 20 s PowerShell
+// process scan ran all session, mid-flight included). Live mode is a manual toggle only.
+async function latcToggle(on){
   LATC.on=on;
-  S._vpilotAutoOn=!!(on&&auto);   // track whether the vPilot watcher started this session (so it only auto-stops its own)
-  // Manual-off suppression (Dean 2026-07-18): a MANUAL Live-off (no `auto` flag) means "I want it off"
-  // — suppress the vPilot watcher from auto-restarting it until vPilot cycles. The watcher's OWN
-  // auto-stop passes auto=true, so it never suppresses (a vPilot restart re-arms cleanly).
-  if(on) S._vpilotSuppress=false; else if(!auto) S._vpilotSuppress=true;
   if(on){ await window.api.liveAtcStart(); latcEnsureDb(); airspaceLoad(); await latcFetchFeed(); if(vCfg().overlay.enabled){ try{ window.api.overlayShow(); }catch(e){} } if(LATC.posIv)clearInterval(LATC.posIv); LATC.posIv=setInterval(latcPoll,5000); latcPoll(); if(LATC.feedIv)clearInterval(LATC.feedIv); LATC.feedIv=setInterval(latcFetchFeed,30000); }
   else{ await window.api.liveAtcStop(); if(LATC.posIv)clearInterval(LATC.posIv); if(LATC.feedIv)clearInterval(LATC.feedIv); LATC.posIv=LATC.feedIv=null; LATC.status='off'; LATC.pos=null; LATC._lastStableKey=undefined; LATC._pendKey=null; LATC._pendCount=0; LATC._prevFound=null; LATC._prevNetKey=null; try{ window.api.overlayHide(); }catch(e){} }
   try{ vCfg().enabled=on; window.api.saveConfig(S.cfg); }catch(e){}
   renderLiveAtc(); updateVatsimHeader();
 }
 async function latcRefreshDb(){ LATC.db=null; LATC.dbLoading=true; renderLiveAtc(); try{ const r=await window.api.liveAirportDb({refresh:true}); if(r&&r.ok){ const m=new Map(); for(const a of r.airports)m.set(a.icao,a); LATC.db=m; } }catch(e){} LATC.dbLoading=false; renderLiveAtc(); }
-
-// vPilot → Live ATC link (Dean 2026-07-08): opt-in. When the VATSIM pilot client launches, auto-start
-// Live mode; when it closes, stop the session the watcher started. Edge-triggered on vPilot launch/close
-// so a MANUAL toggle is never fought (a manual Live-on sets _vpilotAutoOn=false → the watcher won't stop
-// it). Reuses the Companion-Apps process detection; the 20 s poll runs only while the toggle is on.
-async function isVpilotRunning(){
-  try{ const r=await window.api.listRunningApps(); if(!r||!r.ok||!r.apps)return false;
-    return r.apps.some(a=>String(a.name||'').toLowerCase().replace(/\.exe$/,'')==='vpilot'); }catch(e){ return false; }
-}
-async function vpilotWatch(){
-  if(!vCfg().autoStartVpilot) return;
-  const running=await isVpilotRunning();
-  // Re-arm on STATE, not just the appear-EDGE (Dean 2026-07-18): a vPilot restart that closes+reopens
-  // within one 20s poll shows no edge, so the old `!S._vpilotPrev` gate left Live ATC + the overlay
-  // off. Start whenever vPilot is running, Live is off, and the user didn't manually suppress it.
-  if(running && !LATC.on && !S._vpilotSuppress){ RLOG('[VATSIM] vPilot running — starting Live ATC'); latcToggle(true,true); }
-  else if(!running){ if(LATC.on && S._vpilotAutoOn){ RLOG('[VATSIM] vPilot closed — stopping Live ATC'); latcToggle(false,true); } S._vpilotSuppress=false; }   // vPilot gone → clear suppression for the next cycle (auto-stop passes auto=true so it never suppresses)
-  S._vpilotPrev=running;
-}
-function startVpilotWatch(){ stopVpilotWatch(); if(!vCfg().autoStartVpilot)return; S._vpilotPrev=false; S._vpilotIv=setInterval(vpilotWatch,20000); vpilotWatch(); }
-function stopVpilotWatch(){ if(S._vpilotIv){ clearInterval(S._vpilotIv); S._vpilotIv=null; } }
-function vSetAutoVpilot(on){ vCfg().autoStartVpilot=on; window.api.saveConfig(S.cfg); if(on)startVpilotWatch(); else stopVpilotWatch(); }
 
 // Plan-a-Flight ATIS source panel (v6.20.1) — lives in the Live ATC tab (Dean flies SI, so this is
 // where he looks). Always shown, Live mode on or off, since ATIS source is set up before flying.
@@ -9450,8 +9423,8 @@ function renderCD(idx){
         <div class="ft-sched-t">SayIntentions Route Data</div>
         <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px">
           <span><span style="color:var(--ink3)">Route</span> &nbsp;<strong style="font-family:'JetBrains Mono',monospace;color:var(--acc)">${realRoute.departure_airport}&thinsp;→&thinsp;${realRoute.arrival_airport}</strong></span>
-          <span><span style="color:var(--ink3)">Airline</span> &nbsp;<strong>${realRoute.airline||'—'}</strong></span>
-          <span><span style="color:var(--ink3)">Callsign</span> &nbsp;<strong style="color:var(--acc);font-family:'JetBrains Mono',monospace">${realRoute.callsign||'—'}</strong></span>
+          <span><span style="color:var(--ink3)">Airline</span> &nbsp;<strong>${realRoute.airline?esc(realRoute.airline):'—'}</strong></span>
+          <span><span style="color:var(--ink3)">Callsign</span> &nbsp;<strong style="color:var(--acc);font-family:'JetBrains Mono',monospace">${realRoute.callsign?esc(realRoute.callsign):'—'}</strong></span>
           <span><span style="color:var(--ink3)">Aircraft</span> &nbsp;<strong>${realRoute.aircraft_type}</strong> <span style="color:var(--ink3);font-size:11px">${SIM_LBL[SI_ACFT_MAP[realRoute.aircraft_type]]||''}</span></span>
           <span><span style="color:var(--ink3)">Duration</span> &nbsp;<strong>${fmtFlightLen(realRoute.flight_length)}</strong></span>
         </div>
@@ -9724,5 +9697,5 @@ async function downloadCommunityRoutes(){
 
 </script><div style="position:fixed;bottom:8px;right:12px;font-size:10px;color:var(--ink3);
   font-family:'JetBrains Mono',monospace;letter-spacing:.05em;z-index:9999;
-  pointer-events:none;">v6.42.0</div>
+  pointer-events:none;">v6.43.0</div>
 </body></html>

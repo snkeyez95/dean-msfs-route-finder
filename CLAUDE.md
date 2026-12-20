@@ -30,6 +30,11 @@ GitHub repo: https://github.com/snkeyez95/dean-msfs-route-finder
 index.html        — entire frontend (HTML/CSS/JS, single file)
 main.js           — Electron main process, IPC handlers, API proxy, file logging
 preload.js        — contextBridge exposing APIs to renderer
+overlay.html      — in-sim Live ATC overlay window
+defender.js / gsx_profiles.js — Windows Defender exclusions; GSX profile park/restore
+lib/              — runtime modules shipped in the app (data_backup.js, junctions.js = Community links)
+perf/             — flight-performance capture engine (perf/native, Node) + PresentMon; see perf/README.md
+build/ + build.bat — installer assets / local build
 package.json      — Electron app config and version number
 CLAUDE.md         — this file, read automatically every session
 README.md         — user-facing documentation
@@ -212,10 +217,10 @@ If nothing clears the bar, leave the section out entirely. Do not write
 
 ## Current Feature Queue
 
-Priority order:
-1. BookmarkDrop bookmarklet (eliminates cookie dependency)
-2. Weather condition pill filter
-3. Share app with friends / testers
+The live queue is the roadmap (docs/notes/roadmap.md). Standing context:
+- Dean flies with SayIntentions for ATC. vPilot/VATSIM is rare — the vPilot auto-start watcher was
+  removed in v6.43.0; Live mode is a manual toggle. Don't build new VATSIM-only automation unasked.
+- Sharing with friends/testers: the installer is clean of dev files as of v6.43.0.
 
 ---
 
@@ -245,5 +250,7 @@ Priority order:
 - KLAS is a WRAPPER folder (KLAS FlyTampa) holding two packages (airport + city). As of v6.3.14
   activating KLAS links its INNER packages directly into Community (MSFS ignores a wrapper folder);
   wrapper detection is general (any addon whose top folder has no manifest.json but whose subfolders do)
+- Flight logs grow ~75 MB per flight uncompressed. Performance → Archive Older Raw Captures gzips all
+  but the newest 5 (verified, lossless); last run 2026-12-19
 - GPU errors in cmd window — harmless GLES3 errors in dev mode only
 - Active runway unavailable at some airports — shows "Check ATIS" as fallback

@@ -132,10 +132,10 @@ function debriefLine(udp) {
   const top = udp.peak_top ? udp.peak_top.replace(/:(\d+)$/, ' ($1 ports)') : null;
   if (udp.exhaustion_events && udp.exhaustion_events.length) {
     // name a holder only if a sample actually caught the burst — a normal-looking peak (Plex 13) would
-    // blame the wrong app; the event-triggered snapshot (port_watch.jsonl) is the authority then
+    // blame the wrong app, so say plainly the culprit wasn't caught (the port-watch tool was retired in v6.43.0)
     const caught = udp.peak != null && udp.peak >= udp.pool * 0.25;
     return '⚠ Windows ran out of network ports at ' + udp.exhaustion_events.map(mmss).join(', ') +
-      (caught && top ? ' — biggest holder ' + top : ' (the burst fell between samples — see the port-watch log)') +
+      (caught && top ? ' — biggest holder ' + top : ' (the burst fell between samples, so the app that caused it wasn’t caught)') +
       '. Freezes near that time may be network, not graphics.';
   }
   if (udp.peak != null && udp.peak >= udp.pool * 0.5) {

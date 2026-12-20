@@ -61,10 +61,6 @@ contextBridge.exposeInMainWorld('api', {
   setupExport:        ()    => ipcRenderer.invoke('setup-export'),
   setupImport:        ()    => ipcRenderer.invoke('setup-import'),
   perfStorageStats:   ()    => ipcRenderer.invoke('perf-storage-stats'),
-  perfLabStatus:      ()    => ipcRenderer.invoke('perf-lab-status'),
-  perfLabNext:        (a)   => ipcRenderer.invoke('perf-lab-next', a||{}),
-  perfLabReport:      ()    => ipcRenderer.invoke('perf-lab-report'),
-  perfLabApply:       (a)   => ipcRenderer.invoke('perf-lab-apply', a||{}),
   // v6.27.0 Sim Profiles
   profilesList:       ()    => ipcRenderer.invoke('profiles-list'),
   profilesSave:       (a)   => ipcRenderer.invoke('profiles-save', a||{}),

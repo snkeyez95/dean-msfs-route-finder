@@ -13,8 +13,8 @@ const { spawn } = require('child_process');
 app.setName('A Better Route Planner');
 const USER_DATA = app.getPath('userData');
 if (!fs.existsSync(USER_DATA)) fs.mkdirSync(USER_DATA, { recursive: true });
-// Old folder name (from package.json "name") — used once to migrate existing data.
-const LEGACY_USER_DATA = path.join(app.getPath('appData'), 'dean-msfs-route-finder');
+// (v6.43.0: the one-time copy from the pre-rename "dean-msfs-route-finder" folder / ~/.dean_msfs_v4.json
+// was removed — every install that needed it migrated long ago.)
 
 // ── FILE LOGGER ──────────────────────────────────────────────────────────────
 const LOG_PATH = path.join(USER_DATA, 'dean_msfs_debug.log');
@@ -152,8 +152,8 @@ function checkForUpdate() {
 
 let win;
 // Resolve the perf engine folder. In the installed app it's shipped OUTSIDE app.asar via
-// extraResources (process.resourcesPath\perf) so the bundled perf-engine.exe is a real file
-// an external process can run; in dev it's the project's perf/ folder.
+// extraResources (process.resourcesPath\perf) so the capture engine's files and PresentMon-x64.exe are
+// real files an external process can run; in dev it's the project's perf/ folder.
 function perfDir(){
   return app.isPackaged ? path.join(process.resourcesPath, 'perf') : path.join(__dirname, 'perf');
 }
@@ -222,9 +222,6 @@ function createWindow() {
   // Catch-up: if a prior run closed apps but never reopened them (ABRP/sim ended early) and the
   // sim isn't running now, reopen them so nothing stays closed.
   try { if (fs.existsSync(FLIGHT_STATE()) && !isMsfsRunning()) { _flightReopenPending = true; flightReopenApps(); } } catch(_){}
-  // v6.21.0: if a prior run changed the desktop resolution but never restored it (crash/early exit) and
-  // the sim isn't running, restore it now so the desktop is never left at the DLDSR resolution.
-  try { if (fs.existsSync(DISPLAY_STATE()) && !isMsfsRunning()) displayRestore(); } catch(_){}
   const ws = loadWindowState();
   win = new BrowserWindow({
     width:(ws&&ws.width)||WIN_DEFAULT.width, height:(ws&&ws.height)||WIN_DEFAULT.height,
@@ -423,6 +420,7 @@ ipcMain.handle('gsx-scan-bundled', (_, {sceneryFolder, icao})=>{
 // file date only when either version is unknown; scripts follow their profile's decision. Files Dean
 // moved to backup (GSX check) are never reinstalled. Every install/update goes in gsx_ledger.json.
 const GSXP = require('./gsx_profiles');
+const JUNC = require('./lib/junctions');   // v6.43.0: Community link create/remove that also sees BROKEN links
 const GSX_LEDGER = () => path.join(USER_DATA, 'gsx_ledger.json');
 const GSX_REMOVED = () => path.join(USER_DATA, 'gsx_removed.json');
 const GSX_PARKED = () => path.join(USER_DATA, 'gsx_parked.json');   // v6.41.0
@@ -670,27 +668,6 @@ function writeFileAtomic(file, data){
   fs.writeFileSync(tmp, data);
   fs.renameSync(tmp, file);
 }
-// One-time migration into the renamed userData folder. Copy-only — the source
-// files are left untouched as a backup. Prefer the legacy userData folder
-// (dean-msfs-route-finder), then fall back to the original home-root dot-file.
-(()=>{
-  if (fs.existsSync(CFG)) return;
-  const legacyCfg = path.join(LEGACY_USER_DATA, 'config.json');
-  const homeCfg   = path.join(os.homedir(), '.dean_msfs_v4.json');
-  const src = fs.existsSync(legacyCfg) ? legacyCfg : (fs.existsSync(homeCfg) ? homeCfg : null);
-  if (!src) return;
-  try { fs.copyFileSync(src, CFG); LOG.info('Config migrated from', src); }
-  catch(e) { LOG.warn('Config migration failed:', e.message); }
-  // Carry over the community routes backup too, if present in the legacy folder.
-  try {
-    const legacyCR = path.join(LEGACY_USER_DATA, 'community_routes.json');
-    const newCR    = path.join(USER_DATA, 'community_routes.json');
-    if (fs.existsSync(legacyCR) && !fs.existsSync(newCR)) {
-      fs.copyFileSync(legacyCR, newCR);
-      LOG.info('Community routes migrated from', legacyCR);
-    }
-  } catch(e) { LOG.warn('Community routes migration failed:', e.message); }
-})();
 
 // Route data lives in its own files, NOT in config.json — so a settings save no longer rewrites the
 // ~13 MB route blob (config.json drops from ~16 MB to ~18 KB). One-time, non-destructive migration:
@@ -1001,13 +978,13 @@ ipcMain.handle('activate-scenery', (_, {dep, arr, depFolder, arrFolder, folders,
     const src = path.join(libraryFolder, rel);
     const dest = path.join(communityFolder, name);
     try {
-      if (fs.existsSync(dest)) {
+      const r = JUNC.ensureLink(src, dest);
+      if (r === 'exists' || r === 'real') {
         skipped.push(name);
-        LOG.info(`[SCENE] junction already exists at ${dest}`);
+        LOG.info(`[SCENE] ${r === 'real' ? 'real folder' : 'junction'} already exists at ${dest}`);
       } else {
-        fs.symlinkSync(src, dest, 'junction');
         created.push(name);
-        LOG.info(`[SCENE] junction created ${dest} -> ${src}`);
+        LOG.info(`[SCENE] junction ${r === 'replaced-broken' ? 'REPLACED (old link was broken)' : 'created'} ${dest} -> ${src}`);
       }
     } catch(e) {
       errors.push(name + ': ' + e.message);
@@ -1022,20 +999,12 @@ ipcMain.handle('deactivate-scenery', (_, {folders, communityFolder}) => {
   for (const folder of folders) {
     const dest = path.join(communityFolder, folder);
     try {
-      if (fs.existsSync(dest)) {
-        // Safety: only remove genuine junctions/symlinks — never a real installed folder/file that
-        // happens to share the name (same guard as unlink-packages / removeJunctionIfLink).
-        if (!fs.lstatSync(dest).isSymbolicLink()) {
-          LOG.warn(`[SCENE] refusing to remove non-junction: ${dest}`);
-          removed.push(folder);   // not ours to remove — treat as done so the UI unchecks cleanly
-          continue;
-        }
-        fs.unlinkSync(dest);
-        removed.push(folder);
-        LOG.info(`[SCENE] Junction removed: ${dest}`);
-      } else {
-        removed.push(folder);
-      }
+      // Safety: only genuine junctions are removed (working or broken) — never a real installed
+      // folder/file that happens to share the name. A real folder is treated as done so the UI unchecks.
+      const r = JUNC.removeLink(dest);
+      if (r === 'real') LOG.warn(`[SCENE] refusing to remove non-junction: ${dest}`);
+      else if (r === 'removed') LOG.info(`[SCENE] Junction removed: ${dest}`);
+      removed.push(folder);
     } catch(e) {
       errors.push(folder + ': ' + e.message);
       LOG.error(`[SCENE] Junction removal failed:`, e.message);
@@ -1128,8 +1097,9 @@ ipcMain.handle('link-packages', (_, {items, communityFolder}) => {
   for(const it of (items||[])){
     const dest = path.join(communityFolder, it.name);
     try{
-      if(fs.existsSync(dest)){ skipped.push(it.name); LOG.info('[PKG] link skip (exists):', dest); }
-      else{ fs.symlinkSync(it.abs, dest, 'junction'); created.push(it.name); LOG.info('[PKG] linked', dest, '->', it.abs); }
+      const r = JUNC.ensureLink(it.abs, dest);
+      if(r === 'exists' || r === 'real'){ skipped.push(it.name); LOG.info('[PKG] link skip (exists):', dest); }
+      else{ created.push(it.name); LOG.info('[PKG] linked', dest, '->', it.abs, r === 'replaced-broken' ? '(replaced a broken link)' : ''); }
     }catch(e){ errors.push(it.name+': '+e.message); LOG.error('[PKG] link failed:', e.message); }
   }
   return {ok:errors.length===0, created, skipped, errors};
@@ -1140,10 +1110,10 @@ ipcMain.handle('unlink-packages', (_, {names, communityFolder}) => {
   for(const name of (names||[])){
     const dest = path.join(communityFolder, name);
     try{
-      if(!fs.existsSync(dest)){ removed.push(name); continue; }
-      // Safety: only remove genuine junctions/symlinks — never a real installed folder.
-      if(fs.lstatSync(dest).isSymbolicLink()){ fs.unlinkSync(dest); removed.push(name); LOG.info('[PKG] unlinked', dest); }
-      else{ skipped.push(name); LOG.warn('[PKG] refusing to remove real folder:', dest); }
+      // Safety: only remove genuine junctions (working or broken) — never a real installed folder.
+      const r = JUNC.removeLink(dest);
+      if(r === 'real'){ skipped.push(name); LOG.warn('[PKG] refusing to remove real folder:', dest); }
+      else{ removed.push(name); if(r === 'removed') LOG.info('[PKG] unlinked', dest); }
     }catch(e){ errors.push(name+': '+e.message); LOG.error('[PKG] unlink failed:', e.message); }
   }
   return {ok:errors.length===0, removed, skipped, errors};
@@ -1156,10 +1126,7 @@ ipcMain.handle('unlink-packages', (_, {names, communityFolder}) => {
 // toggle). Only genuine junctions are removed — never a real installed folder.
 function removeJunctionIfLink(dest, tag){
   try{
-    if(fs.existsSync(dest) && fs.lstatSync(dest).isSymbolicLink()){
-      fs.unlinkSync(dest);
-      LOG.info(`[QUIT] ${tag} junction removed: ${dest}`);
-    }
+    if(JUNC.removeLink(dest) === 'removed') LOG.info(`[QUIT] ${tag} junction removed: ${dest}`);
   }catch(e){ LOG.warn(`[QUIT] ${tag} unlink failed: ${e.message}`); }
 }
 function isMsfsRunning(){
@@ -1170,12 +1137,22 @@ function isMsfsRunning(){
     return /FlightSimulator2024\.exe/i.test(r.stdout || '');
   }catch(e){ return false; }
 }
+// v6.43.0: async twin for anything that POLLS (the 6 s sim-close watcher). spawnSync froze ABRP's main
+// process for ~65 ms per check — every 6 s for a whole flight. One-off checks (close dialog, quit,
+// "MSFS is running" guards) keep the sync version.
+function isMsfsRunningAsync(){
+  return new Promise(resolve => {
+    try{
+      require('child_process').execFile('tasklist', ['/FI','IMAGENAME eq FlightSimulator2024.exe','/NH'],
+        {encoding:'utf8', timeout:4000, windowsHide:true},
+        (err, stdout) => resolve(/FlightSimulator2024\.exe/i.test(stdout || '')));
+    }catch(e){ resolve(false); }
+  });
+}
+// The capture badge asks this every 7 s for as long as ABRP is open. v6.43.0: no process spawn any
+// more — the retired Python engine (perf-engine.exe) needed a tasklist check; the native engine
+// doesn't, so this is now one small file read + a signal-0 probe.
 function isCaptureRunning(){
-  try{
-    const r = require('child_process').spawnSync('tasklist', ['/FI','IMAGENAME eq perf-engine.exe','/NH'],
-      {encoding:'utf8', timeout:4000, windowsHide:true});
-    if (/perf-engine\.exe/i.test(r.stdout || '')) return true;
-  }catch(e){}
   // Native engine: a detached Electron-as-node process, invisible to an image-name check. It writes
   // its pid to capture_status.json; an alive pid = capture running (stale file after a crash fails
   // the signal-0 probe, so no false positives).
@@ -1223,7 +1200,7 @@ function cleanupActivationsOnQuit(){
   }
 }
 let _cleanupDone = false;
-app.on('before-quit', () => { if(_cleanupDone) return; _cleanupDone = true; try{ LiveATC.stop(); }catch(_){} try{ if(overlayWin&&!overlayWin.isDestroyed())overlayWin.destroy(); }catch(_){} try{ displayRestore(); }catch(_){} cleanupActivationsOnQuit(); });
+app.on('before-quit', () => { if(_cleanupDone) return; _cleanupDone = true; try{ LiveATC.stop(); }catch(_){} try{ if(overlayWin&&!overlayWin.isDestroyed())overlayWin.destroy(); }catch(_){} cleanupActivationsOnQuit(); });
 // When the auto-updater restarts ABRP to install a new version, exit FAST: skip the close-confirm
 // dialog and the (slow) activation cleanup so the NSIS installer doesn't catch ABRP still shutting
 // down and show "cannot be closed / Retry". The junctions are intentionally left in place — the
@@ -1701,76 +1678,18 @@ ipcMain.handle('list-running-apps', () => new Promise((resolve) => {
 // ABRP stays open through the flight, so ABRP closes the chosen apps before a capture and
 // reopens them once the sim closes (watched here). The reopen list persists to disk so a
 // catch-up on next launch can recover if ABRP/sim ended unexpectedly.
-// ── DISPLAY RESOLUTION — leftover restore only ───────────────────────────────
-// v6.30.0: the "set the desktop resolution when MSFS launches" feature (v6.21.0) was removed at Dean's
-// request. Only the restore half stays: if a run of an older version left display_res.json behind
-// (desktop still at the DLDSR resolution), createWindow / before-quit put the original back. It does
-// nothing when that file doesn't exist. Notes on the original design follow.
-// Dean's DLDSR-fullscreen fix: MSFS 2024 only downsamples a DLDSR resolution in fullscreen when the
-// Windows desktop is ALREADY at that resolution. So set the desktop to the configured res before MSFS
-// launches and restore it on sim close. FAIL-SAFE by design: never applies without a successful current-
-// mode read AND a passing CDS_TEST; the change is DYNAMIC (flags=0, not written to the registry) so a
-// reboot self-reverts any stuck state. Single-monitor / primary display (Dean's setup, 2026-08-27).
-const DISPLAY_STATE = () => path.join(USER_DATA, 'display_res.json');
-let _displayRestorePending = false;
-// The whole EnumDisplaySettings/ChangeDisplaySettings loop lives INSIDE C# — PowerShell's [ref]$struct
-// marshaling of DEVMODE fails with ERROR_INVALID_PARAMETER (87), which was why the picker came up empty
-// (verified on Dean's machine 2026-08-27). PS only calls the static helpers and prints their strings.
-const _DISP_CS = [
-  "Add-Type -TypeDefinition @'",
-  "using System;using System.Text;using System.Collections.Generic;using System.Runtime.InteropServices;",
-  "public class ABRPDisp{",
-  " [DllImport(\"user32.dll\", CharSet=CharSet.Ansi)] static extern bool EnumDisplaySettings(string dev,int mode,ref DEVMODE dm);",
-  " [DllImport(\"user32.dll\", CharSet=CharSet.Ansi)] static extern int ChangeDisplaySettings(ref DEVMODE dm,int flags);",
-  " [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Ansi)] public struct DEVMODE{",
-  "  [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string dmDeviceName;",
-  "  public short dmSpecVersion;public short dmDriverVersion;public short dmSize;public short dmDriverExtra;public int dmFields;",
-  "  public int dmPositionX;public int dmPositionY;public int dmDisplayOrientation;public int dmDisplayFixedOutput;",
-  "  public short dmColor;public short dmDuplex;public short dmYResolution;public short dmTTOption;public short dmCollate;",
-  "  [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string dmFormName;",
-  "  public short dmLogPixels;public int dmBitsPerPel;public int dmPelsWidth;public int dmPelsHeight;",
-  "  public int dmDisplayFlags;public int dmDisplayFrequency;public int dmICMMethod;public int dmICMIntent;",
-  "  public int dmMediaType;public int dmDitherType;public int dmReserved1;public int dmReserved2;",
-  "  public int dmPanningWidth;public int dmPanningHeight;}",
-  "  static DEVMODE Blank(){ DEVMODE d=new DEVMODE(); d.dmDeviceName=\"\"; d.dmFormName=\"\"; d.dmSize=(short)Marshal.SizeOf(typeof(DEVMODE)); return d; }",
-  "  public static string Current(){ DEVMODE d=Blank(); if(!EnumDisplaySettings(null,-1,ref d))return \"0x0x0\"; return d.dmPelsWidth+\"x\"+d.dmPelsHeight+\"x\"+d.dmDisplayFrequency; }",
-  "  public static string ListModes(){ var seen=new HashSet<string>(); var sb=new StringBuilder(); for(int i=0;;i++){ DEVMODE d=Blank(); if(!EnumDisplaySettings(null,i,ref d))break; if(d.dmBitsPerPel>=32){ string k=d.dmPelsWidth+\"x\"+d.dmPelsHeight+\"x\"+d.dmDisplayFrequency; if(seen.Add(k))sb.Append(k).Append(\"\\n\"); } } return sb.ToString(); }",
-  "  public static int SetMode(int w,int h,int hz,int flags){ DEVMODE d=Blank(); if(!EnumDisplaySettings(null,-1,ref d))return -100; d.dmPelsWidth=w; d.dmPelsHeight=h; if(hz>0)d.dmDisplayFrequency=hz; d.dmFields=0x80000|0x100000|0x400000; return ChangeDisplaySettings(ref d, flags); }",
-  "}",
-  "'@",
-  "$ErrorActionPreference='Stop'"
-].join("\n");
-function _dispPs(body){
-  try {
-    const cp = require('child_process');
-    const r = cp.spawnSync('powershell', ['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command', _DISP_CS + "\n" + body], { encoding:'utf8', timeout:15000, windowsHide:true });
-    return (r && r.stdout || '').trim();
-  } catch(e){ try{LOG.warn('[DISPLAY] ps failed: '+e.message);}catch(_){} return ''; }
-}
-function displaySet(w,h,hz,test){
-  w=+w|0; h=+h|0; hz=+hz|0; const flag=test?2:0;   // 2 = CDS_TEST (validate only); 0 = apply dynamically (not persisted → reboot reverts)
-  const out = _dispPs('Write-Output ([ABRPDisp]::SetMode('+w+','+h+','+hz+','+flag+'))');
-  const m = out.match(/-?\d+/); return m?parseInt(m[0],10):-999;
-}
-// Set the desktop to the configured res before MSFS, remembering the original. No-ops safely on any failure.
-function displayRestore(){
-  try {
-    const sf = DISPLAY_STATE(); if(!fs.existsSync(sf)) return;
-    const o = JSON.parse(fs.readFileSync(sf,'utf8'));
-    if(o && o.w>0 && o.h>0){ const rc=displaySet(o.w,o.h,o.hz||60,false); LOG.info('[DISPLAY] restored '+o.w+'x'+o.h+'@'+(o.hz||60)+' (rc='+rc+')'); }
-    try{ fs.unlinkSync(sf); }catch(_){}
-    _displayRestorePending=false;
-  } catch(e){ try{LOG.warn('[DISPLAY] restore failed: '+e.message);}catch(_){} }
-}
-
 const FLIGHT_STATE = () => path.join(USER_DATA, 'flight_closed_apps.json');
 let _flightReopenPending = false;
 let _flightWatch = null;
 function startFlightWatch(){
   if (_flightWatch) return;
-  let sawSim = false; try { sawSim = isMsfsRunning(); } catch(_){}
-  _flightWatch = setInterval(() => {
-    let up = false; try { up = isMsfsRunning(); } catch(_){}
+  let sawSim = false, busy = false;
+  isMsfsRunningAsync().then(up => { if (up) sawSim = true; });
+  _flightWatch = setInterval(async () => {
+    if (busy) return; busy = true;           // never stack checks if one runs long
+    let up = false; try { up = await isMsfsRunningAsync(); } catch(_){}
+    busy = false;
+    if (!_flightWatch) return;               // cleared while this check was in flight
     if (up) { sawSim = true; return; }
     if (sawSim && !up) {
       clearInterval(_flightWatch); _flightWatch = null;
@@ -2360,17 +2279,12 @@ ipcMain.handle('nvcp-restore', () => {
   } catch(e){ LOG.error('[NVCP] restore failed: '+e.message); return { ok:false, error: nvcpErr(e) }; }
 });
 
-// Arm a performance capture for the next flight: spawn the engine headless + auto-start.
+// Arm a performance capture for the next flight: spawn the native (Node) engine headless + auto-start.
 // Detached + unref so closing ABRP never kills an in-flight capture (matches the set-and-forget
-// workflow). Uses the bundled perf-engine.exe when present, else system Python (dev). The engine
-// writes into the data home via MSFS_PERF_ROOT.
-// --- Native (Node) perf engine — v6 transition. OPT-IN behind config.nativePerfEngine (default OFF),
-// so the proven Python path stays the default until the full-flight parity passes and we flip it.
+// workflow). The engine writes into the data home via MSFS_PERF_ROOT.
+// v6.43.0: the Python engine fallback (perf-engine.exe / msfs_perf_logger.py, dev-only since v6.0.0)
+// is gone from the app. perf/msfs_perf_logger.py stays in the repo only as the validation reference.
 function _perfCfg(){ try { return JSON.parse(fs.readFileSync(CFG,'utf8')) || {}; } catch(_){ return {}; } }
-// v6.0.0: the NATIVE engine is the default (byte-parity proven vs Python over 21 flights + a live
-// baseline flight; packaging runtime-probed). Setting nativePerfEngine:false in config falls back to
-// the legacy Python paths — a DEV-ONLY escape hatch: the installer no longer ships perf-engine.exe.
-function nativePerfEnabled(){ return _perfCfg().nativePerfEngine !== false; }
 // Phase 10: NO hardcoded fallback username — a fresh install must never fetch the developer's
 // SimBrief plans. null = SimBrief-dependent features explain themselves instead of misbehaving.
 function simbriefUser(){ const u = String(_perfCfg().simbriefUser || '').trim(); return u || null; }
@@ -2399,13 +2313,12 @@ ipcMain.handle('perf-start-capture', (_e, o) => {
           try { fs.unlinkSync(sf); } catch(_){}
         }
       } catch(_){}
-      cp.spawnSync('taskkill', ['/F','/IM','perf-engine.exe','/T'],   { windowsHide:true, timeout:5000 });
       cp.spawnSync('taskkill', ['/F','/IM','PresentMon-x64.exe','/T'], { windowsHide:true, timeout:5000 });
     } catch(_){}
     const dir    = perfDir();
-    if (nativePerfEnabled()) {
+    {
       // Native engine: run the capture in a DETACHED Electron-as-node process (survives closing ABRP
-      // mid-flight, exactly like perf-engine.exe --auto). Config passed via env.
+      // mid-flight). Config passed via env.
       const entry = path.join(dir, 'native', 'run_capture.js');
       if (!fs.existsSync(entry)) { LOG.error('[PERF] native capture entry not found: ' + entry); return { ok:false, error:'native entry not found' }; }
       const nenv = Object.assign({}, process.env, {
@@ -2427,18 +2340,6 @@ ipcMain.handle('perf-start-capture', (_e, o) => {
       LOG.info('[PERF] native capture armed (Electron-as-node --auto' + ((o && o.recordNow) ? ', RECORD NOW' : '') + ') from ' + entry);
       return { ok:true, how:'native' };
     }
-    const exe    = path.join(dir, 'perf-engine.exe');          // bundled, Python-free engine
-    const script = path.join(dir, 'msfs_perf_logger.py');      // dev fallback (system Python)
-    const env    = Object.assign({}, process.env, { MSFS_PERF_ROOT: USER_DATA });
-    const opts   = { detached:true, stdio:'ignore', windowsHide:true, env, cwd: dir };
-    let child, how;
-    if (fs.existsSync(exe))         { child = spawn(exe, ['--headless','--auto'], opts); how = 'exe'; }
-    else if (fs.existsSync(script)) { child = spawn('py', [script,'--headless','--auto'], opts); how = 'py'; }
-    else { LOG.error('[PERF] capture: engine not found in ' + dir); return { ok:false, error:'engine not found in ' + dir }; }
-    child.on('error', e => LOG.error('[PERF] capture spawn failed: ' + e.message));
-    child.unref();
-    LOG.info('[PERF] capture armed (headless --auto) [' + how + '] from ' + dir);
-    return { ok:true, how };
   } catch (e) { LOG.error('[PERF] perf-start-capture failed: ' + e.message); return { ok:false, error:e.message }; }
 });
 
@@ -2471,49 +2372,17 @@ ipcMain.handle('perf-bench-complete', () => {
     return { ok:true, complete: cov.total_remaining === 0, remaining: cov.total_remaining, open };
   } catch (e) { return { ok:false, complete:false }; }
 });
-ipcMain.handle('perf-prep-next', () => new Promise((resolve) => {
+ipcMain.handle('perf-prep-next', async () => {
+  // Native prep-next runs IN-PROCESS (quick: SimBrief fetch + coverage + UserCfg write).
   try {
-    if (nativePerfEnabled()) {
-      // Native prep-next runs IN-PROCESS (quick: SimBrief fetch + coverage + UserCfg write, no Python).
-      (async () => {
-        try {
-          const { prepNext } = require(path.join(perfDir(), 'native', 'prep.js'));  // perfDir = resources/perf when packaged
-          let sessions = [];
-          try { sessions = (JSON.parse(fs.readFileSync(path.join(USER_DATA, 'Sessions', 'index.json'), 'utf8')).sessions) || []; } catch(_){}
-          const r = await prepNext(sessions, { username: simbriefUser(), usercfgPath: USERCFG_PATH, backupDir: path.join(USER_DATA, 'usercfg_backups'), benchmark: benchCfg() });
-          LOG.info('[PERF] native prep-next: ' + (r.msg || ''));
-          resolve({ ok: !!r.ok, set: !!r.set, aircraft: r.aircraft, tlod: r.tlod, reason: r.reason, msg: r.msg });
-        } catch (e) { LOG.error('[PERF] native prep-next failed: ' + e.message); resolve({ ok:false, error:e.message }); }
-      })();
-      return;
-    }
-    const dir    = perfDir();
-    const exe    = path.join(dir, 'perf-engine.exe');
-    const script = path.join(dir, 'msfs_perf_logger.py');
-    const env    = Object.assign({}, process.env, { MSFS_PERF_ROOT: USER_DATA });
-    const opts   = { windowsHide:true, env, cwd: dir };
-    let child;
-    if (fs.existsSync(exe))         { child = spawn(exe, ['--prep-next'], opts); }
-    else if (fs.existsSync(script)) { child = spawn('py', [script,'--prep-next'], opts); }
-    else { LOG.error('[PERF] prep-next: engine not found in ' + dir); resolve({ ok:false, error:'engine not found' }); return; }
-    let out=''; let done=false;
-    const finish = (res) => { if(done) return; done=true; clearTimeout(timer); resolve(res); };
-    const timer = setTimeout(() => { try{ child.kill(); }catch(_){}; LOG.warn('[PERF] prep-next timed out'); finish({ ok:false, error:'prep-next timed out' }); }, 30000);
-    if (child.stdout) child.stdout.on('data', d => out += d);
-    if (child.stderr) child.stderr.on('data', d => out += d);
-    child.on('error', e => { LOG.error('[PERF] prep-next spawn failed: ' + e.message); finish({ ok:false, error:e.message }); });
-    child.on('close', () => {
-      const m = out.match(/->\s*(\S+).*?TLOD\s+(\d+)/i);
-      const unchanged = /leaving TLOD unchanged/i.test(out);
-      let res;
-      if (m)              res = { ok:true, set:true, aircraft:m[1], tlod:parseInt(m[2],10) };
-      else if (unchanged) res = { ok:true, set:false, reason: /not recognized/i.test(out) ? 'no-simbrief' : 'coverage-complete' };
-      else                res = { ok:true, set:false, reason:'unknown' };
-      LOG.info('[PERF] prep-next: ' + (res.set ? ('TLOD '+res.tlod+' for '+res.aircraft) : ('no change ('+res.reason+')')) + ' | ' + out.replace(/\s+/g,' ').trim().slice(0,300));
-      finish(res);
-    });
-  } catch (e) { LOG.error('[PERF] perf-prep-next failed: ' + e.message); resolve({ ok:false, error:e.message }); }
-}));
+    const { prepNext } = require(path.join(perfDir(), 'native', 'prep.js'));  // perfDir = resources/perf when packaged
+    let sessions = [];
+    try { sessions = (JSON.parse(fs.readFileSync(path.join(USER_DATA, 'Sessions', 'index.json'), 'utf8')).sessions) || []; } catch(_){}
+    const r = await prepNext(sessions, { username: simbriefUser(), usercfgPath: USERCFG_PATH, backupDir: path.join(USER_DATA, 'usercfg_backups'), benchmark: benchCfg() });
+    LOG.info('[PERF] native prep-next: ' + (r.msg || ''));
+    return { ok: !!r.ok, set: !!r.set, aircraft: r.aircraft, tlod: r.tlod, reason: r.reason, msg: r.msg };
+  } catch (e) { LOG.error('[PERF] native prep-next failed: ' + e.message); return { ok:false, error:e.message }; }
+});
 // Export all logged flights to CapFrameX-format CSVs (Sessions\CapFrameX\) via the native
 // converter (byte-parity proven vs the old Python --convert-path). Runs in a CHILD process —
 // it re-reads every raw frametimes.csv (can be GBs) and must never freeze the UI.
@@ -2556,62 +2425,6 @@ ipcMain.handle('perf-export-capframex', (_, args) => new Promise(async (resolve)
     child.on('error', e => { clearTimeout(timer); resolve({ ok:false, error:e.message }); });
   } catch (e) { resolve({ ok:false, error:e.message }); }
 }));
-// ── SETTINGS LAB (Phase 9) ────────────────────────────────────────────────────
-// Post-benchmark auto-experiment scheduler. All logic lives in perf/native/lab.js; these IPCs run
-// it in-process like perf-prep-next does. Sessions (index.json) are the source of truth for
-// alternation/counts. UserCfg writes reuse the proven backup+readback discipline.
-function _labMod(){ return require(path.join(perfDir(), 'native', 'lab.js')); }
-function _labSessions(){ try { return (JSON.parse(fs.readFileSync(path.join(USER_DATA,'Sessions','index.json'),'utf8')).sessions)||[]; } catch(_){ return []; } }
-ipcMain.handle('perf-lab-status', () => {
-  try { return _labMod().labStatus(_labSessions(), USER_DATA, USERCFG_PATH); }
-  catch (e) { return { ok:false, error:e.message }; }
-});
-ipcMain.handle('perf-lab-next', (_, args) => {
-  try {
-    const lab = _labMod();
-    if (args && args.disable) { const r = lab.labDisable(USER_DATA, USERCFG_PATH, path.join(USER_DATA,'usercfg_backups')); LOG.info('[LAB] disabled — restored '+r.restored+' setting(s)'); return r; }
-    if (args && args.manual)  { const r = lab.labMarkManual(USER_DATA, args.manual); LOG.info('[LAB] manual mark: '+(r.msg||'')); return r; }
-    const r = lab.labNext(_labSessions(), { usercfgPath: USERCFG_PATH, backupDir: path.join(USER_DATA,'usercfg_backups'), dataRoot: USER_DATA, aircraft: args && args.aircraft, benchLabels: benchLabels() });
-    LOG.info('[LAB] ' + (r.msg || r.mode));
-    return r;
-  } catch (e) { LOG.error('[LAB] perf-lab-next failed: '+e.message); return { ok:false, mode:'error', msg:e.message }; }
-});
-// Lab RESULTS (Phase 9b): verdicts vs baseline noise + overlay chart SVGs. Reads raw
-// frametimes.csv(.gz) on first run (then per-flight series.json caches make it cheap), so it runs
-// in a CHILD process like the archiver — never on the Electron main thread.
-ipcMain.handle('perf-lab-report', () => new Promise((resolve) => {
-  try {
-    const mod = path.join(perfDir(), 'native', 'lab_report.js');
-    if (!fs.existsSync(mod)) { resolve({ ok:false, error:'lab_report module not found' }); return; }
-    const child = spawn(process.execPath, ['-e',
-      'const m=require(process.env.LABR_MOD);' +
-      'console.log(JSON.stringify(m.buildLabReport(process.env.LABR_SRC)));'],
-      { windowsHide:true, env: Object.assign({}, process.env, {
-          ELECTRON_RUN_AS_NODE:'1', LABR_MOD: mod, LABR_SRC: path.join(USER_DATA,'Sessions'),
-          ABRP_BENCHMARK: JSON.stringify(benchCfg()) }) });
-    let out=''; child.stdout.on('data', d => out += d);
-    let err=''; child.stderr.on('data', d => err += d);
-    const timer = setTimeout(() => { try{ child.kill(); }catch(_){}; resolve({ ok:false, error:'lab report timed out' }); }, 120000);
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      try { const j = JSON.parse(out.trim().split(/\r?\n/).pop()); j.sessionsDir = path.join(USER_DATA,'Sessions'); resolve(j); }
-      catch(_) { LOG.error('[LAB] report failed (code '+code+'): '+err.slice(0,300)); resolve({ ok:false, error: err.slice(0,200) || ('exit '+code) }); }
-    });
-    child.on('error', e => { clearTimeout(timer); resolve({ ok:false, error:e.message }); });
-  } catch (e) { resolve({ ok:false, error:e.message }); }
-}));
-// Adopt (or un-adopt) a winning Lab finding into UserCfg.opt. The sim only reads UserCfg at
-// launch, so this is refused while MSFS is running — the write would be silently overwritten
-// when the sim exits.
-ipcMain.handle('perf-lab-apply', (_, args) => {
-  try {
-    let simUp = false; try { simUp = isMsfsRunning(); } catch(_){}
-    if (simUp) return { ok:false, msg:'MSFS is running — close the sim first (it only reads settings at launch, and overwrites them on exit).' };
-    const r = _labMod().applyFinding(USER_DATA, USERCFG_PATH, path.join(USER_DATA,'usercfg_backups'), args && args.id, !!(args && args.undo));
-    LOG.info('[LAB] apply '+(args&&args.id)+(args&&args.undo?' (undo)':'')+' -> '+(r.ok?('OK '+r.msg):('FAIL '+r.msg)));
-    return r;
-  } catch (e) { LOG.error('[LAB] perf-lab-apply failed: '+e.message); return { ok:false, msg:e.message }; }
-});
 
 // ── v6.27.0 SIM PROFILES ──────────────────────────────────────────────────────────────────────
 // Named, re-appliable copies of the sim's graphics settings (UserCfg.opt), stored in
@@ -2672,7 +2485,7 @@ ipcMain.on('install-update', () => {
 });
 // Renderer-side safety check for the auto-restart countdown: never yank the app out from under a
 // running sim (an armed/recording capture is checked renderer-side via the capture badge).
-ipcMain.handle('msfs-running', () => { try { return isMsfsRunning(); } catch (_) { return false; } });
+ipcMain.handle('msfs-running', () => isMsfsRunningAsync().catch(() => false));
 
 // ── LIVE ATC (VATSIM frequency helper) ──────────────────────────────────────────────────────────
 // A SEPARATE continuous SimConnect client "ABRP-LiveATC" (node-simconnect), safe alongside vPilot AND
@@ -2992,13 +2805,21 @@ ipcMain.handle('airspace-data', async (_, o) => {
   const p=path.join(USER_DATA,'airspace.json');
   // sv:3 = adds VATGlasses sub-sector ownership data (altitude-aware, curated top-down); an older
   // cache (sv:2 TRACON-era or earlier) re-downloads once so users gain the new tier automatically.
-  if(!(o&&o.refresh) && fs.existsSync(p)){ try{ const j=JSON.parse(fs.readFileSync(p,'utf8')); if(j.sv>=3 && j.boundaries && j.prefixMap && j.tracons && Object.keys(j.tracons).length) return {ok:true, cached:true, boundaries:j.boundaries, prefixMap:j.prefixMap, tracons:j.tracons, vg:j.vg||null}; }catch(_){} }
+  // v6.43.0: a cache older than one AIRAC cycle (28 days) re-downloads on its own — Dean's sat at Jul 11
+  // for five months because only the manual Settings button refreshed it. A failed refresh falls back
+  // to the old cache (stale beats nothing), so being offline never loses the data.
+  let cachedJ=null;
+  if(fs.existsSync(p)){ try{ const j=JSON.parse(fs.readFileSync(p,'utf8')); if(j.sv>=3 && j.boundaries && j.prefixMap && j.tracons && Object.keys(j.tracons).length) cachedJ=j; }catch(_){} }
+  const fromCache=(j,stale)=>({ok:true, cached:true, stale:!!stale, boundaries:j.boundaries, prefixMap:j.prefixMap, tracons:j.tracons, vg:j.vg||null});
+  const tooOld=!!cachedJ && airspaceIsStale(cachedJ.ts, Date.now());
+  if(!(o&&o.refresh) && cachedJ && !tooOld) return fromCache(cachedJ);
+  if(tooOld) LOG.info('[Airspace] cache is older than one AIRAC cycle ('+(cachedJ.ts?new Date(cachedJ.ts).toISOString().slice(0,10):'no date')+') — refreshing');
   try{
     const [geo,dat,trac]=await Promise.all([
       _httpGetLarge('https://raw.githubusercontent.com/vatsimnetwork/vatspy-data-project/master/Boundaries.geojson'),
       _httpGetLarge('https://raw.githubusercontent.com/vatsimnetwork/vatspy-data-project/master/VATSpy.dat'),
       _httpGetLarge('https://github.com/vatsimnetwork/simaware-tracon-project/releases/latest/download/TRACONBoundaries.geojson')]);
-    if(!geo||!dat) return {ok:false, error:'airspace data download failed'};
+    if(!geo||!dat){ if(cachedJ){ LOG.warn('[Airspace] refresh failed — using the cached copy'); return fromCache(cachedJ, true); } return {ok:false, error:'airspace data download failed'}; }
     const gj=JSON.parse(geo); const boundaries={};
     for(const f of (gj.features||[])){ const id=f.properties&&f.properties.id; if(id&&f.geometry) boundaries[id]=f.geometry; }
     const prefixMap=_parseVatspyDat(dat);
@@ -3010,8 +2831,11 @@ ipcMain.handle('airspace-data', async (_, o) => {
     LOG.info('[Airspace] built: '+Object.keys(boundaries).length+' FIR boundaries, '+Object.keys(prefixMap).length+' prefixes, '+Object.keys(tracons).length+' TRACON keys, '
       +(vg?(Object.keys(vg.pos).length+' VATGlasses positions / '+vg.air.length+' airspaces'):'VATGlasses unavailable'));
     return {ok:true, cached:false, boundaries, prefixMap, tracons, vg};
-  }catch(e){ LOG.error('[Airspace] failed: '+e.message); return {ok:false, error:e.message}; }
+  }catch(e){ LOG.error('[Airspace] failed: '+e.message); if(cachedJ) return fromCache(cachedJ, true); return {ok:false, error:e.message}; }
 });
+// One AIRAC cycle. No timestamp at all counts as stale.
+const AIRSPACE_MAX_AGE_MS = 28 * 24 * 60 * 60 * 1000;
+function airspaceIsStale(ts, now){ return !(ts > 0) || (now - ts) > AIRSPACE_MAX_AGE_MS; }
 // Stage 4c — VATGlasses sub-sector data (github.com/lennycolton/vatglasses-data): one JSON per vACC
 // with positions (callsign prefix + type + frequency), airspace volumes carrying ALTITUDE bounds, and
 // owner lists in priority order. Compiled here ONCE into a slim index the renderer can point-test:

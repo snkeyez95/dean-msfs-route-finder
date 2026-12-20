@@ -54,6 +54,6 @@ const fd = grab('_fetchDatisInner');   // v6.32.1: fetchDatis is now a wrapper t
 T('fetchDatis gates auto-apply on autoAtis + weatherButton', /vCfg\(\)\.autoAtis && vCfg\(\)\.weatherButton/.test(fd));
 T('fetchDatis skips when already vatsim or user-reverted', /!\(cur&&cur\.vatsim\) && !\(S\._vatsimReverted&&S\._vatsimReverted\[icao\]\)/.test(fd));
 T('fetchDatis only auto-applies when vatsimAtisAvail is true', /if\(vatsimAtisAvail\(icao\)\)\{ const d=vatsimAtisData\(icao\)/.test(fd));
-T('autoAtis defaults ON', /autoStartVpilot:false,autoAtis:true/.test(grab('vCfg')));
+T('autoAtis defaults ON', /weatherButton:true,autoAtis:true/.test(grab('vCfg')));
 
 process.exit(T.done() ? 1 : 0);

@@ -164,17 +164,6 @@ async function runAutoCapture(opts) {
       }
     }
   } catch (_) {}
-  // SETTINGS LAB tag: consume the pending marker written by labNext at launch time. Consumed HERE
-  // (at actual capture start) so an armed-but-never-flown launch can never tag a later flight.
-  try {
-    const lp = path.join(opts.dataRoot, '_lab_pending.json');
-    if (fs.existsSync(lp)) {
-      const marker = JSON.parse(fs.readFileSync(lp, 'utf8'));
-      if (marker && marker.id) { settings.experiment = marker.id; settings.experiment_detail = marker; }
-      fs.unlinkSync(lp);
-      say('  LAB: this flight is tagged experiment "' + settings.experiment + '"');
-    }
-  } catch (_) {}
   // Flight-context tags (v6.9.0): ONE one-shot process probe at RECORDING start — not at arm/spawn
   // time, because vPilot/BeyondATC/AutoFPS are often launched after ABRP arms the capture. vPilot →
   // online_traffic:'vatsim', BeyondATC → 'batc' (both → 'vatsim+batc'); AutoFPS → autofps_active=true

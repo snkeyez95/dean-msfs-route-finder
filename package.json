@@ -1,6 +1,6 @@
 {
   "name": "dean-msfs-route-finder",
-  "version": "6.42.0",
+  "version": "6.43.0",
   "description": "A Better Route Planner",
   "main": "main.js",
   "scripts": {
@@ -20,7 +20,12 @@
       "!perf/**",
       "!community_routes.json",
       "!tests/**",
-      "!docs/**"
+      "!docs/**",
+      "!tools/**",
+      "!build/**",
+      "!.claude/**",
+      "!*.md",
+      "!*.bat"
     ],
     "asarUnpack": [
       "node_modules/node-simconnect/**",

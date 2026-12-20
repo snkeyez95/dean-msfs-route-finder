@@ -72,7 +72,8 @@ const pre = read('preload.js');
 ok(!/display-res-settings|renderDisplayResSettings|drSetEnabled|drSetMode|drRestoreNow|DLDSR/.test(html), 'Settings panel and its code are gone');
 ok(!/displayListModes|displayGetCurrent|displayRestoreNow/.test(pre), 'preload bridges gone');
 ok(!/displayApplyForLaunch|startDisplayWatch|display-list-modes|display-get-current|display-restore-now|function displayListModes|function displayGetCurrent/.test(main), 'launch hook, watcher and IPCs gone');
-ok(/function displayRestore\(\)/.test(main) && /if \(fs\.existsSync\(DISPLAY_STATE\(\)\) && !isMsfsRunning\(\)\) displayRestore\(\);/.test(main), 'leftover-restore safety kept (only acts if an old run left display_res.json)');
+// v6.43.0 audit: the leftover-restore went too (no display_res.json was ever left on Dean's machine).
+ok(!/displayRestore|DISPLAY_STATE/.test(main), 'leftover-restore removed in v6.43.0');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

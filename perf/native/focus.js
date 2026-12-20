@@ -72,7 +72,7 @@ class FocusSampler {
 // frame — the same recording-relative basis telemetry wall_ms and the end-trim anchors use.
 // → { frames: [{ t, ms }], endS } or null.
 function readLongFrames(csvPath) {
-  let text; try { text = fs.readFileSync(csvPath, 'utf8'); } catch (_) { return null; }
+  let text; try { text = require('./report_charts.js').readRawCsv(csvPath); } catch (_) { return null; }   // v6.43.0: .gz too
   if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
   const lines = text.split(/\r?\n/); if (lines.length < 2) return null;
   const h = lines[0].split(','), iT = h.indexOf('TimeInMs'), iF = h.indexOf('MsBetweenPresents');

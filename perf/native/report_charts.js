@@ -20,9 +20,18 @@ function fmt(x, n){ return pyRound(x, n).toFixed(n); }   // == Python f"{x:.Nf}"
 function pyFloat(s){ if(s == null) return NaN; const t = String(s).trim(); if(t === '') return NaN; return Number(t); }
 function pickColumn(header, cands){ const m = {}; for(const h of header) m[h.trim().toLowerCase()] = h; for(const c of cands) if(c.toLowerCase() in m) return m[c.toLowerCase()]; return null; }
 
+// v6.43.0: read a raw capture, or its archived .gz twin when the raw file was archived
+// (Performance → Archive Older Raw Captures). Throws like readFileSync when neither exists.
+function readRawCsv(csvPath){
+  if (fs.existsSync(csvPath)) return fs.readFileSync(csvPath, 'utf8');
+  if (fs.existsSync(csvPath + '.gz')) return require('zlib').gunzipSync(fs.readFileSync(csvPath + '.gz')).toString('utf8');
+  return fs.readFileSync(csvPath, 'utf8');
+}
+function rawCsvExists(csvPath){ return fs.existsSync(csvPath) || fs.existsSync(csvPath + '.gz'); }
+
 function readChronological(csvPath){
   const ft = [], cpu = [], gpu = [];
-  let data; try { data = fs.readFileSync(csvPath, 'utf8'); } catch(e){ return { ft, cpu, gpu }; }
+  let data; try { data = readRawCsv(csvPath); } catch(e){ return { ft, cpu, gpu }; }
   const nl = data.indexOf('\n'); if(nl < 0) return { ft, cpu, gpu };
   const header = data.slice(0, nl).replace(/\r$/, '').split(',');
   const ftCol = pickColumn(header, FRAMETIME_COLUMNS); if(ftCol == null) return { ft, cpu, gpu };
@@ -290,4 +299,4 @@ function chartAltitudeSeries(sessionDir, totalMin){
   return out.length ? out : null;
 }
 
-module.exports = { readChronological, svgPerfLine, chartFrametimeSeries, rollingMeanSeries, varianceBins, phaseBarsHtml, displayRoute, readTelemetry, chartAltitudeSeries, chartTlodSeries, chartTrafficSeries, chartVramSeries, chartDomSeries, chartHeadSeries, chartGpuTempSeries, chartCpuMhzSeries, fmt };
+module.exports = { readChronological, readRawCsv, rawCsvExists, svgPerfLine, chartFrametimeSeries, rollingMeanSeries, varianceBins, phaseBarsHtml, displayRoute, readTelemetry, chartAltitudeSeries, chartTlodSeries, chartTrafficSeries, chartVramSeries, chartDomSeries, chartHeadSeries, chartGpuTempSeries, chartCpuMhzSeries, fmt };

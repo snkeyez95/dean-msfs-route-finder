@@ -1,4 +1,4 @@
-# A Better Route Planner — v6.13.18
+# A Better Route Planner — v6.43.0
 
 A Windows Electron desktop app for Microsoft Flight Simulator 2024. Scans your 3rd-party scenery folder, detects installed airports by ICAO code, fetches real scheduled airline routes via SayIntentions.AI, and provides flight planning tools powered by live weather.
 
@@ -69,7 +69,7 @@ The app's measurement lab, and it works in plain English. The **Dashboard** open
 1. **Capture** — arm it (**Arm Capture**, or automatically via **⚡ Launch + Capture** on a route card) and fly normally. Recording starts on your takeoff roll and files itself when you close the sim: frame-by-frame timing, VRAM, and system telemetry, all offline.
 2. **Benchmark** — the guided **baseline walkthrough** ("find your ideal graphics settings") builds a test plan from *your* aircraft (e.g. 2 aircraft × 4 TLOD steps × 3 flights = 24). Before each flight the app sets the next test value itself; a progress tracker shows how far along you are.
 3. **Baseline** — once there's enough data, one number: the Terrain-LOD setting that keeps your heaviest aircraft smooth with VRAM headroom, with the supporting evidence one click away (Smoothest / Balanced / Best-visuals modes).
-4. **🧪 Lab** — after the benchmark completes, an optional checkbox lets the app run one curated settings experiment per flight (clouds quality, off-screen pre-caching, glass cockpit refresh…). Findings appear as verdict cards — FREE UPGRADE / REAL IMPROVEMENT / COSTS YOU / NO EFFECT — judged honestly against your normal flight-to-flight variation, with one-click **Apply this setting** for winners.
+4. **Settings A/B** — when your graphics settings change between flights, a before/after card shows whether the numbers actually moved, judged against your normal flight-to-flight variation. (The older automatic **🧪 Lab** was retired in v6.43.0; **Sim Profiles** below runs setting tests now.)
 
 Also here: **Compare** (group your flights by sim version, GPU driver, aircraft, or TLOD and see if the numbers actually moved) and **CapFrameX** export.
 
@@ -320,6 +320,8 @@ Key log prefixes:
 ## Changelog
 
 ```
+v6.43.0 AUDIT CLEAN-UP. ABRP now does far less in the background while you fly. (1) The vPilot auto-start watcher is gone: it started a hidden PowerShell every 20 seconds for the whole session to look for vPilot. Live mode is a manual toggle. (2) The capture badge (checked every 7 s) no longer starts a process at all, and the sim-closed watcher no longer freezes ABRP for a moment every 6 s. (3) FIX: an add-on whose folder was renamed or deleted while switched on left a broken link in Community that ABRP could neither remove nor recreate; broken links are now cleaned up and replaced. (4) Airspace boundary data refreshes itself after 28 days (yours dated from July); a failed refresh keeps the old copy. (5) Route airline/callsign and Companion App names are escaped before display. (6) The installer no longer ships dev files (CLAUDE.md, .bat scripts, tools, Claude settings). (7) Removed dead code: the old Settings Lab back end, the display-resolution leftover restore, the Python capture-engine fallback, the port-watch tool and the pre-rename config migration. (8) FIX: archived (gzipped) flight recordings can be read again by the report rebuild, so future report upgrades reach every flight, not just the newest 5.
+
 v6.42.0 NEW: SORT BY SNOW. Plan a Flight has a new sort, "Snow (both ends first)": routes with snow falling at both airports come first, then snow at one end, then the rest; heavier snow ranks higher within each group. The weather pill shows ❄ (one end) or ❄❄ (both ends), and its tooltip names the snowy airport. Counts falling snow, snow showers, snow grains and blowing snow from the live METAR; freezing rain and ice pellets do not count, and reports over 3 hours old are ignored. Also works in Free Route.
 
 v6.41.0 NEW: THE GSX PROFILE FOLLOWS THE SCENERY. Turning an airport's scenery off from the route card now also parks its GSX profile (moved out of the GSX folder to GSX\MSFS_parked), so GSX uses its own default data for the stock airport instead of gates and pushback paths drawn for the payware layout. Turning the airport back on, ticking it in My Airports, or the next ABRP launch puts the profile back exactly where it was. Scan Now never reinstalls a parked profile. Why: the sim froze mid-pushback at default KBOS with the FlyTampa KBOS profile active.

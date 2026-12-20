@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 169a96fe-eac5-4a96-b021-e23e74773bc5
-  modified: 2026-11-15T02:54:33.606Z
+  modified: 2026-12-20T05:09:05.127Z
 ---
 
 Dean 2026-11-14: he keeps finding ABRP areas he no longer needs or uses. He'll share screenshots over time;
@@ -47,3 +47,8 @@ but never-flown pair still hides from Fresh until removed from Recent Routes. Re
    would have stacked two changes. Ideas for debrief: while a test is active, hide/disable Start on proposals
    and say "one test at a time"; show the active test first with a plain "Nothing to do — just fly" line;
    collapse drafts; don't let a draft's base silently include an in-progress test.
+
+**2026-12-19 audit sweep (v6.43.0)** — Dean approved "all of it". Removed: vPilot auto-start watcher + its
+Settings row (he flies SayIntentions now), Settings Lab back end (lab.js/lab_report.js/IPCs; the perf-lab div
+stays because Settings A/B renders into it), display-res leftover restore (finishes item 3), Python engine
+runtime fallback, tools/port-watch, pre-rename config migration. Catalog is empty; new items go below.

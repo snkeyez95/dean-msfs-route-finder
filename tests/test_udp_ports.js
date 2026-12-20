@@ -54,7 +54,7 @@ console.log('\nsummary + debrief:');
   T('a sample that caught the burst names the holder', /Leaky\.exe \(16000 ports\)/.test(lc));
   const missed = U.summarize([{ ts: t0 + 5, total: 56, top: 'Plex Media Server.exe:13' }], [t0 + 3455], t0);
   const lm = U.debriefLine(missed);
-  T('burst between samples → does NOT blame the normal top app', !/Plex/.test(lm) && /port-watch log/.test(lm));
+  T('burst between samples → does NOT blame the normal top app', !/Plex/.test(lm) && /wasn’t caught/.test(lm));
   T('events before recording start are dropped', U.summarize([], [t0 - 60], t0) === null);
   T('high peak without an event still warns', /ran high/.test(U.debriefLine(U.summarize([{ ts: t0, total: 9000, top: 'x:8000' }], [], t0))));
   T('no samples, no events → no block at all', U.summarize([], [], t0) === null && U.debriefLine(null) === null);
@@ -84,15 +84,7 @@ console.log('\nreal runtime:');
 {
   const live = U.netstatSync();
   T('real netstat parses on this machine', live && live.udp > 0 && Object.keys(live.byPid).length > 0);
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'abrp-pw-'));
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/port-watch/snapshot.js'), '--once', '--out', out], { encoding: 'utf8', timeout: 60000 });
-  let rec = null;
-  try { rec = JSON.parse(fs.readFileSync(path.join(out, 'port_watch.jsonl'), 'utf8').trim()); } catch (_) {}
-  T('snapshot.js --once writes one valid JSON line', r.status === 0 && rec && rec.label === 'manual');
-  T('snapshot names real processes + pool/reserved', rec && rec.top_names.length > 0 && !/^pid /.test(rec.top_names[0].name) && rec.pool === 16384 && rec.reserved_udp != null);
-  fs.rmSync(out, { recursive: true, force: true });
-  const inst = fs.readFileSync(path.join(ROOT, 'tools/port-watch/install.ps1'), 'utf8');
-  T('task trigger = Tcpip 4266, launched headless (no window over the sim)', /Provider\[@Name='Tcpip'\] and \(EventID=4266\)/.test(inst) && /--headless/.test(inst));
+  // (v6.43.0: the tools/port-watch scheduled-task snapshot tool was retired — its tests went with it.)
 }
 
 process.exit(T.done() ? 1 : 0);

@@ -19,9 +19,8 @@ baseline flight before the cutover.
 | `native/report_assets/` | CSS/JS baked into generated reports |
 | `vendor/` | Chart.js + plugins bundled so reports render fully offline |
 | `PresentMon-x64.exe` | Intel's frame-capture tool (on disk + shipped via extraResources; gitignored) |
-| `msfs_perf_logger.py` + `test_plan.json` | The RETIRED Python engine — kept as the validation reference and a dev-only fallback (`nativePerfEngine:false` in config). No longer tracked as a binary or shipped. The original standalone project was archived in July 2026; everything ABRP needs from it lives here (`msfs_perf_logger.py`, `test_plan.json`, `perf/docs/`) |
-| `build_pyi/perf-engine.spec` | PyInstaller spec, kept only so the fallback exe could ever be re-frozen |
-| `Convert_to_CapFrameX.bat` | Drag-and-drop CapFrameX export helper (native `capframex.js` will replace it with an in-app button) |
+| `msfs_perf_logger.py` + `test_plan.json` | The RETIRED Python engine — kept only as the validation reference (and for the flight-analysis skill's `--spike-report`). ABRP can no longer run it: the `nativePerfEngine:false` fallback was removed in v6.43.0. The original standalone project was archived in July 2026 |
+| CapFrameX export | In-app button (native `capframex.js`); the old `Convert_to_CapFrameX.bat` was removed in v6.43.0 |
 | `docs/` | Historical project docs from the port |
 
 ## Packaging
