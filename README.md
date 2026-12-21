@@ -1,4 +1,4 @@
-# A Better Route Planner — v6.43.1
+# A Better Route Planner — v6.43.2
 
 A Windows Electron desktop app for Microsoft Flight Simulator 2024. Scans your 3rd-party scenery folder, detects installed airports by ICAO code, fetches real scheduled airline routes via SayIntentions.AI, and provides flight planning tools powered by live weather.
 
@@ -320,6 +320,8 @@ Key log prefixes:
 ## Changelog
 
 ```
+v6.43.2 FIX: the NVIDIA card's "Last backup" now shows when you last pressed Back up NVCP Settings. It used to show the date of the NVIDIA settings file itself, so it looked stale right after a backup. Installs with no press recorded yet still show the file date until the next press.
+
 v6.43.1 NVIDIA BACKUP REACHES D: RIGHT AWAY. Maintenance → Back up NVCP Settings now also runs the normal data backup (the same additive one as Back up now), so the new NVIDIA files land in your D: backup immediately instead of on the next Back up now or flight. The card says "Backed up and copied to D:", or "Saved on this PC; not yet copied to D:" with the reason (backup folder not found, or a capture is running). The NVIDIA backup itself never fails because of D:.
 
 v6.43.0 AUDIT CLEAN-UP. ABRP now does far less in the background while you fly. (1) The vPilot auto-start watcher is gone: it started a hidden PowerShell every 20 seconds for the whole session to look for vPilot. Live mode is a manual toggle. (2) The capture badge (checked every 7 s) no longer starts a process at all, and the sim-closed watcher no longer freezes ABRP for a moment every 6 s. (3) FIX: an add-on whose folder was renamed or deleted while switched on left a broken link in Community that ABRP could neither remove nor recreate; broken links are now cleaned up and replaced. (4) Airspace boundary data refreshes itself after 28 days (yours dated from July); a failed refresh keeps the old copy. (5) Route airline/callsign and Companion App names are escaped before display. (6) The installer no longer ships dev files (CLAUDE.md, .bat scripts, tools, Claude settings). (7) Removed dead code: the old Settings Lab back end, the display-resolution leftover restore, the Python capture-engine fallback, the port-watch tool and the pre-rename config migration. (8) FIX: archived (gzipped) flight recordings can be read again by the report rebuild, so future report upgrades reach every flight, not just the newest 5.

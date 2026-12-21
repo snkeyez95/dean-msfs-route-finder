@@ -51,7 +51,7 @@ console.log('\n3. wiring in main.js:');
 {
   const nv = mainSrc.slice(mainSrc.indexOf("ipcMain.handle('nvcp-backup'"), mainSrc.indexOf("ipcMain.handle('nvcp-restore'"));
   T('NVIDIA backup runs the shared backup AFTER the files are saved', nv.indexOf('_runDataBackup()') > nv.indexOf('fs.copyFileSync(path.join(NVCP_DRS,f)'));
-  T('…inside its own try, so D: can never fail the NVIDIA backup', /try \{\s*const r = _runDataBackup\(\);[\s\S]*?\} catch\(e\)\{ copy = /.test(nv) && /return \{ ok:true, dir, archived, copy \}/.test(nv));
+  T('…inside its own try, so D: can never fail the NVIDIA backup', /try \{\s*const r = _runDataBackup\(\);[\s\S]*?\} catch\(e\)\{ copy = /.test(nv) && /return \{ ok:true, dir, archived, copy[,}\s]/.test(nv));
   T('"Back up now" uses the same function', /ipcMain\.handle\('data-backup-run', \(\) => \{\s*try \{ return _runDataBackup\(\); \}/.test(mainSrc));
   T('the shared run still waits during a capture + records "last backed up"', /function _runDataBackup\(\)\{[\s\S]*?isCaptureRunning\(\)[\s\S]*?_backupRemember\(res\)/.test(mainSrc));
 }
@@ -69,6 +69,16 @@ console.log('\n4. SURFACE — the line under the NVIDIA card (real index.html fu
   const err = fn({ ok: true, copy: { copied: false, reason: 'error', error: '<x>' } });
   T('other copy error → shown, escaped', /copy failed: &lt;x&gt;/.test(err));
   T('NVIDIA backup itself failed → "Backup failed"', /Backup failed: Access denied/.test(fn({ ok: false, error: 'Access denied' })));
+}
+
+console.log('\n5. v6.43.2 — "Last backup" = when the button was pressed:');
+{
+  const st = mainSrc.slice(mainSrc.indexOf("ipcMain.handle('nvcp-status'"), mainSrc.indexOf("ipcMain.handle('nvcp-backup'"));
+  T('status prefers the recorded press time, falls back to the file date', /ts: pressed \|\| fs\.statSync\(f0\)\.mtime\.toISOString\(\)/.test(st) && /\.nvcpLastBackup \|\| null/.test(st));
+  const nv = mainSrc.slice(mainSrc.indexOf("ipcMain.handle('nvcp-backup'"), mainSrc.indexOf("ipcMain.handle('nvcp-restore'"));
+  T('press time saved to settings only after the files copied', nv.indexOf('c.nvcpLastBackup = pressedAt') > nv.indexOf('fs.copyFileSync(path.join(NVCP_DRS,f)'));
+  T('…and handed back to the screen', /return \{ ok:true, dir, archived, copy, pressedAt \}/.test(nv));
+  T('the screen keeps its own settings copy in step (no stale overwrite on its next save)', /S\.cfg\.nvcpLastBackup=r\.pressedAt/.test(X.grab('nvcpBackup')));
 }
 
 process.exit(T.done() ? 1 : 0);

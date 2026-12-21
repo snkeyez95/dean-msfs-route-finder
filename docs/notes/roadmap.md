@@ -1,3 +1,6 @@
+# v6.43.2 — NVIDIA CARD "LAST BACKUP" = PRESS TIME (Dean 2026-12-21)
+> BUILT (awaiting release.bat; 6.43.1 already released). nvcp-backup saves config.nvcpLastBackup (ISO) after the files copy and returns pressedAt; renderer sets S.cfg.nvcpLastBackup so its next whole-config save can't write an older value back; nvcp-status shows it, falls back to the file mtime when absent. Live: dev app showed file date Dec 20 9:05 before, 12/21 1:42:21 PM after the press, same after a forced saveConfig and after a restart. Closes the v6.43.1 OPEN nit.
+
 # v6.43.1 — NVIDIA BACKUP REACHES D: RIGHT AWAY (Dean 2026-12-21)
 > BUILT (awaiting release.bat). Back up NVCP Settings now runs the shared _runDataBackup() (same as Back up now: additive, waits during a capture) after the files are saved; D: problems never fail the NVIDIA backup. Card: "Backed up and copied to D:" / "Saved on this PC; not yet copied to D: (reason)". backupData returns unreachable:true when the folder is missing. tests/test_nvcp_copy_v6431.js 18/18; live: pressed the real button in the dev app, D: nvdrsdb0/1.bin byte-identical, 10/10 files. OPEN (pre-existing): the card stamp "Last backup" shows the NVIDIA file date (copyFileSync keeps mtime), not when the button was pressed.
 

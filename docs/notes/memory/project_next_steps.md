@@ -11,9 +11,9 @@ metadata:
 > Keep this file CURRENT-STATE only. Full history lives in the roadmap plan
 > `imperative-drifting-rain.md` + git log. Rewritten 2026-12-19 (it had drifted to v6.19.0/August).
 
-## CURRENT: v6.43.1 built + pushed 2026-12-21 — awaiting release.bat (installed = 6.43.0, verified by Dean)
+## CURRENT: v6.43.2 built + pushed 2026-12-21 — awaiting release.bat (6.43.1 released)
 
-v6.43.1: Back up NVCP Settings now also copies to D: (shared _runDataBackup). Open pre-existing nit: card stamp shows the NVIDIA file date, not press time.
+v6.43.1: Back up NVCP Settings also copies to D: (shared _runDataBackup). v6.43.2: card "Last backup" = press time (config.nvcpLastBackup, file-date fallback).
 
 ### v6.43.0 (released + verified 2026-12-20)
 

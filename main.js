@@ -2250,7 +2250,10 @@ ipcMain.handle('data-backup-set-auto', (_, on) => {
 ipcMain.handle('nvcp-status', () => {
   try {
     const f0 = path.join(nvcpBackupDir(), 'nvdrsdb0.bin');
-    if (fs.existsSync(f0)) return { hasBackup:true, ts: fs.statSync(f0).mtime.toISOString(), dir: nvcpBackupDir() };
+    // v6.43.2: show when Dean last PRESSED the button (config.nvcpLastBackup); the copied file keeps the
+    // NVIDIA driver's own date, so it's only the fallback for installs with no press recorded yet.
+    let pressed = null; try { pressed = JSON.parse(fs.readFileSync(CFG, 'utf8')).nvcpLastBackup || null; } catch(_){}
+    if (fs.existsSync(f0)) return { hasBackup:true, ts: pressed || fs.statSync(f0).mtime.toISOString(), dir: nvcpBackupDir() };
     return { hasBackup:false, dir: nvcpBackupDir() };
   } catch(e){ return { hasBackup:false, error: e.message }; }
 });
@@ -2268,6 +2271,9 @@ ipcMain.handle('nvcp-backup', () => {
     }
     for (const f of NVCP_FILES) fs.copyFileSync(path.join(NVCP_DRS,f), path.join(dir,f));
     LOG.info('[NVCP] backed up to '+dir+(archived?' (archived previous as _'+archived+')':''));
+    // v6.43.2: remember WHEN it was pressed (the card's "Last backup"). Saved before the D: copy runs.
+    const pressedAt = new Date().toISOString();
+    try { const c = JSON.parse(fs.readFileSync(CFG, 'utf8')); c.nvcpLastBackup = pressedAt; writeFileAtomic(CFG, JSON.stringify(c, null, 2)); } catch(_){}
     // v6.43.1: carry it to the D: backup now. Never fails the NVIDIA backup — it already succeeded.
     let copy;
     try {
@@ -2276,7 +2282,7 @@ ipcMain.handle('nvcp-backup', () => {
            : { copied:false, reason: r.captureRunning ? 'capture' : (r.unreachable ? 'unreachable' : 'error'), error: r.error || (r.errors||[]).join('; ') };
     } catch(e){ copy = { copied:false, reason:'error', error:e.message }; }
     LOG.info('[NVCP] copy to backup folder: ' + (copy.copied ? 'ok' : (copy.reason + ' — ' + (copy.error||''))));
-    return { ok:true, dir, archived, copy };
+    return { ok:true, dir, archived, copy, pressedAt };
   } catch(e){ LOG.error('[NVCP] backup failed: '+e.message); return { ok:false, error: nvcpErr(e) }; }
 });
 
