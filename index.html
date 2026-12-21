@@ -346,7 +346,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 </style></head><body>
 <div id="gsx-toast"></div>
 <div class="tbar">
-  <div class="tname">A Better Route Planner &mdash; v6.43.0</div>
+  <div class="tname">A Better Route Planner &mdash; v6.43.1</div>
   <button class="launch-btn" onclick="launchMSFS()" title="Launch MSFS 2024 via Steam (no storefront)">&#9654; Launch MSFS</button>
   <div id="cap-badge" onclick="sw('perf')" title="A performance capture is active — it runs independently of ABRP and files automatically when you close the sim." style="display:none;align-items:center;gap:7px;margin-left:10px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb, var(--acc) 16%, transparent);border:1px solid var(--acc);color:var(--acc);font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer">
     <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;animation:cappulse 1.4s ease-in-out infinite"></span>
@@ -395,7 +395,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 <div class="sidebar">
   <div class="sb-brand">
     <div class="sb-brand-name">A Better&nbsp;<span class="acc">Route Planner</span></div>
-    <div class="sb-ver">v6.43.0</div>
+    <div class="sb-ver">v6.43.1</div>
   </div>
   <div class="sb-nav">
     <div class="sb-item active" data-tab="dashboard" onclick="sw('dashboard')"><span class="sb-ic">&#9726;</span> Dashboard</div>
@@ -6954,11 +6954,23 @@ async function nvcpRefreshStatus(){
   el.textContent = (s&&s.hasBackup) ? ('Last backup: '+new Date(s.ts).toLocaleString()) : 'No backup yet';
 }
 async function nvcpBackup(){
-  if(!confirm('Back up your current NVIDIA Control Panel settings?\n\nSaves your global 3D settings + all game profiles (including MSFS) into ABRP’s data folder. Any previous backup is archived with a timestamp, so you can always go back further.\n\nBest done while your settings are exactly how you like them (e.g. before a driver wipe / DDU).\n\nProceed?'))return;
-  const el=document.getElementById('nvcp-result'); if(el)el.textContent='Backing up…';
+  if(!confirm('Back up your current NVIDIA Control Panel settings?\n\nSaves your global 3D settings + all game profiles (including MSFS) into ABRP’s data folder, then copies it to your backup folder (D:). Any previous backup is archived with a timestamp, so you can always go back further.\n\nBest done while your settings are exactly how you like them (e.g. before a driver wipe / DDU).\n\nProceed?'))return;
+  const el=document.getElementById('nvcp-result'); if(el)el.textContent='Backing up, then copying to D:…';
   let r; try{ r=await window.api.nvcpBackup(); }catch(e){ r={ok:false,error:(e&&e.message)||'error'}; }
-  if(r&&r.ok){ if(el)el.innerHTML='&#10003; NVIDIA settings backed up'+(r.archived?' (previous backup archived).':'.'); nvcpRefreshStatus(); }
-  else { if(el)el.innerHTML='<span style="color:#e23">Backup failed: '+((r&&r.error)||'unknown error')+'</span>'; }
+  if(el)el.innerHTML=nvcpResultHtml(r);
+  if(r&&r.ok){ nvcpRefreshStatus(); if(r.copy&&r.copy.copied){ try{ renderBackupPanel(); }catch(_){} } }
+}
+// v6.43.1: the NVIDIA backup now also runs the normal D: backup. The result line says where it landed.
+// Words + a ✓/⚠ mark carry the meaning (never colour alone — Dean is red-green colourblind).
+function nvcpResultHtml(r){
+  if(!(r&&r.ok)) return '<span style="color:#e23">&#9888; Backup failed: '+esc((r&&r.error)||'unknown error')+'</span>';
+  const arch=r.archived?' (previous backup archived)':'';
+  const c=r.copy||{};
+  if(c.copied) return '&#10003; Backed up and copied to D:'+arch+'.';
+  const why = c.reason==='unreachable' ? 'backup folder not found'
+            : c.reason==='capture'     ? 'a capture is running; it copies after the flight files'
+            : 'copy failed: '+esc(c.error||'unknown error');
+  return '&#10003; Saved on this PC'+arch+'; <b>&#9888; not yet copied to D:</b> ('+why+').';
 }
 async function nvcpRestore(){
   if(!confirm('Restore your NVIDIA Control Panel settings from the last backup?\n\nThis OVERWRITES your current NVCP 3D settings + game profiles with the backed-up ones. Best used AFTER a driver reinstall / rollback.\n\nYou must REBOOT afterward for them to take effect.\n\nProceed?'))return;
@@ -9697,5 +9709,5 @@ async function downloadCommunityRoutes(){
 
 </script><div style="position:fixed;bottom:8px;right:12px;font-size:10px;color:var(--ink3);
   font-family:'JetBrains Mono',monospace;letter-spacing:.05em;z-index:9999;
-  pointer-events:none;">v6.43.0</div>
+  pointer-events:none;">v6.43.1</div>
 </body></html>

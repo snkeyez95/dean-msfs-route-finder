@@ -2192,16 +2192,20 @@ ipcMain.handle('data-backup-status', () => {
     return Object.assign({ ok:true }, st, _backupCfg());
   } catch(e){ return { ok:false, error:e.message }; }
 });
+// The one "Back up now" run — shared by the Maintenance button and (v6.43.1) the NVIDIA card, so a
+// fresh NVIDIA backup reaches D: straight away instead of on the next manual run / flight.
+function _runDataBackup(){
+  // A capture writes into Sessions as it files; copying mid-write would grab a half-written flight.
+  // (Harmless — the next run fixes it — but better to just wait.)
+  if (isCaptureRunning()) return { ok:false, captureRunning:true, error:'A capture is armed or recording — back up once the flight has filed.' };
+  const res = _dataBackup.backupData(USER_DATA, _backupDest(), m => LOG.info('[BACKUP] ' + m));
+  _backupRemember(res);
+  LOG.info('[BACKUP] ' + (res.ok ? ('ok — ' + res.human + ', ' + res.flights + ' flight days -> ' + res.dest) : ('FAILED — ' + (res.error || res.errors.join('; ')))));
+  return res;
+}
 ipcMain.handle('data-backup-run', () => {
-  try {
-    // A capture writes into Sessions as it files; copying mid-write would grab a half-written flight.
-    // (Harmless — the next run fixes it — but better to just wait.)
-    if (isCaptureRunning()) return { ok:false, error:'A capture is armed or recording — back up once the flight has filed.' };
-    const res = _dataBackup.backupData(USER_DATA, _backupDest(), m => LOG.info('[BACKUP] ' + m));
-    _backupRemember(res);
-    LOG.info('[BACKUP] ' + (res.ok ? ('ok — ' + res.human + ', ' + res.flights + ' flight days -> ' + res.dest) : ('FAILED — ' + (res.error || res.errors.join('; ')))));
-    return res;
-  } catch(e){ return { ok:false, error:e.message }; }
+  try { return _runDataBackup(); }
+  catch(e){ return { ok:false, error:e.message }; }
 });
 ipcMain.handle('data-backup-preview-restore', () => {
   try { return _dataBackup.restoreData(USER_DATA, _backupDest(), { dryRun:true }); }
@@ -2264,7 +2268,15 @@ ipcMain.handle('nvcp-backup', () => {
     }
     for (const f of NVCP_FILES) fs.copyFileSync(path.join(NVCP_DRS,f), path.join(dir,f));
     LOG.info('[NVCP] backed up to '+dir+(archived?' (archived previous as _'+archived+')':''));
-    return { ok:true, dir, archived };
+    // v6.43.1: carry it to the D: backup now. Never fails the NVIDIA backup — it already succeeded.
+    let copy;
+    try {
+      const r = _runDataBackup();
+      copy = r.ok ? { copied:true, dest:r.dest }
+           : { copied:false, reason: r.captureRunning ? 'capture' : (r.unreachable ? 'unreachable' : 'error'), error: r.error || (r.errors||[]).join('; ') };
+    } catch(e){ copy = { copied:false, reason:'error', error:e.message }; }
+    LOG.info('[NVCP] copy to backup folder: ' + (copy.copied ? 'ok' : (copy.reason + ' — ' + (copy.error||''))));
+    return { ok:true, dir, archived, copy };
   } catch(e){ LOG.error('[NVCP] backup failed: '+e.message); return { ok:false, error: nvcpErr(e) }; }
 });
 

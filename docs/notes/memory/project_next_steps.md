@@ -11,7 +11,11 @@ metadata:
 > Keep this file CURRENT-STATE only. Full history lives in the roadmap plan
 > `imperative-drifting-rain.md` + git log. Rewritten 2026-12-19 (it had drifted to v6.19.0/August).
 
-## CURRENT: v6.43.0 built + pushed 2026-12-19 — awaiting Dean's release.bat (installed app = 6.42.0)
+## CURRENT: v6.43.1 built + pushed 2026-12-21 — awaiting release.bat (installed = 6.43.0, verified by Dean)
+
+v6.43.1: Back up NVCP Settings now also copies to D: (shared _runDataBackup). Open pre-existing nit: card stamp shows the NVIDIA file date, not press time.
+
+### v6.43.0 (released + verified 2026-12-20)
 
 v6.43.0 = the 2026-12-19 full audit (bugs / docs / efficiency / declutter), all approved by Dean:
 - vPilot auto-start watcher REMOVED. **Why:** Dean said he flies with SayIntentions, not vPilot; the
