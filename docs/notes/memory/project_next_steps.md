@@ -4,14 +4,26 @@ description: Current state and next steps for the MSFS Route Finder / ABRP app
 metadata:
   node_type: memory
   type: project
-  modified: 2026-12-20T05:09:01.375Z
+  modified: 2026-12-22T06:47:53.225Z
   originSessionId: 1bd1dbeb-9d53-4a2d-9d34-44cfadeeeadf
 ---
 
 > Keep this file CURRENT-STATE only. Full history lives in the roadmap plan
 > `imperative-drifting-rain.md` + git log. Rewritten 2026-12-19 (it had drifted to v6.19.0/August).
 
-## CURRENT: v6.43.2 built + pushed 2026-12-21 — awaiting release.bat (6.43.1 released)
+## CURRENT: v6.44.0 pushed 2026-12-22 — Dean must OK the release before release.bat (6.43.2 released)
+
+v6.44.0 = Backup & Restore ready for a clean Windows reinstall (Dean is preparing one):
+- ONE list (lib/data_backup.js MANIFEST) drives backup, restore, pre-restore copy, Setup export. Adds
+  sim_profiles, gsx_ledger/removed/parked, inbox\, overlay/window pos. Libraries + GSX profiles stay OUT
+  (**Why:** his pc-rebuild kit copies Documents\MSFS + %APPDATA%\Virtuali\GSX\MSFS to D: weekly).
+- backupData refuses a profile that looks new next to the backup ("Restore first", CLI exit 3), with a
+  confirmed "Back up anyway"; replaced settings files kept in D:\...\config\_history (newest 10).
+- Restore blocks every save (ipcMain.handle wrapper + writeFileAtomic) then app.relaunch; raw
+  frametimes with a byte-identical .gz stay in the backup.
+- Startup links card (Rebuild / Turn off); library missing = "not restored yet", settings untouched.
+- Secrets in config.json stay as is (Dean chose option A). Never print/log them.
+- Proven on screen: source AND built win-unpacked app, from an empty temp profile (only backup.dest set).
 
 v6.43.1: Back up NVCP Settings also copies to D: (shared _runDataBackup). v6.43.2: card "Last backup" = press time (config.nvcpLastBackup, file-date fallback).
 

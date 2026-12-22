@@ -79,11 +79,11 @@ console.log('\n4. escaping:');
   T('route cards no longer drop airline/callsign in raw', !raw);
   // SURFACE: Companion Apps list, real renderer, hostile app name
   const els = {};
-  const sb = new Function('S', 'esc', 'document', X.grab('renderQlAppList') + '; return renderQlAppList;');
+  const sb = new Function('S', 'esc', 'document', 'window', X.grab('renderQlAppList') + ';' + X.grab('_paintQlAppList') + '; return renderQlAppList;');
   const doc = { getElementById: id => (els[id] = els[id] || { innerHTML: '' }) };
   const apps = (realCfg && realCfg.quickLaunchApps && realCfg.quickLaunchApps.length) ? realCfg.quickLaunchApps.slice() : [];
   apps.push({ name: '<b id="pwn">X</b>', path: 'C:\\x.exe', autoStart: true });
-  sb({ cfg: { quickLaunchApps: apps } }, escFn, doc)();
+  sb({ cfg: { quickLaunchApps: apps } }, escFn, doc, { api: {} })();
   const qh = els['ql-app-list-comp'].innerHTML;
   T("SURFACE Companion Apps list: Dean's real apps still listed", apps.slice(0, -1).every(a => qh.includes(escFn(a.name))), apps.length - 1 + ' real app(s)');
   T('SURFACE Companion Apps list: a hostile name shows as text, not markup', qh.includes('&lt;b id=&quot;pwn&quot;&gt;') && !qh.includes('<b id="pwn">'));

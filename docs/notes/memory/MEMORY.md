@@ -29,4 +29,5 @@
 - [Flight-review experiment suggestions](flight_review_experiment_suggestions.md) — each "new flight" review: suggest an experiment only on real evidence, one at a time, never while one is active; silence when nothing
 - [ABRP declutter catalog](abrp_declutter_catalog.md) — running list of unused areas Dean flags; catalog only until he asks; emptied by the 2026-12-19 audit (v6.43.0)
 - [Settings lever map](settings_lever_map.md) — per-lever map: Aug-30 forum guide numbers vs Dean's measured tests (CPU/GPU, frametime, VRAM, size); update after every test; unmapped levers listed
+- [EFB text field input lock](efb_text_field_input_lock.md) — "controls dead, sim not frozen" = focus stuck in SI Raven EFB "type to ATC" box; click out of the field
 - [Scenery cleanup 2026-12-21](scenery_cleanup_2026-12-21.md) — 33 least-used airports deleted (109 GB); GSX profiles in MSFS_backup + gsx_removed.json

@@ -52,8 +52,8 @@ console.log('\n3. wiring in main.js:');
   const nv = mainSrc.slice(mainSrc.indexOf("ipcMain.handle('nvcp-backup'"), mainSrc.indexOf("ipcMain.handle('nvcp-restore'"));
   T('NVIDIA backup runs the shared backup AFTER the files are saved', nv.indexOf('_runDataBackup()') > nv.indexOf('fs.copyFileSync(path.join(NVCP_DRS,f)'));
   T('…inside its own try, so D: can never fail the NVIDIA backup', /try \{\s*const r = _runDataBackup\(\);[\s\S]*?\} catch\(e\)\{ copy = /.test(nv) && /return \{ ok:true, dir, archived, copy[,}\s]/.test(nv));
-  T('"Back up now" uses the same function', /ipcMain\.handle\('data-backup-run', \(\) => \{\s*try \{ return _runDataBackup\(\); \}/.test(mainSrc));
-  T('the shared run still waits during a capture + records "last backed up"', /function _runDataBackup\(\)\{[\s\S]*?isCaptureRunning\(\)[\s\S]*?_backupRemember\(res\)/.test(mainSrc));
+  T('"Back up now" uses the same function', /ipcMain\.handle\('data-backup-run', \(_, opts\) => \{\s*try \{ return _runDataBackup\(opts\); \}/.test(mainSrc));
+  T('the shared run still waits during a capture + records "last backed up"', /function _runDataBackup\(opts\)\{[\s\S]*?isCaptureRunning\(\)[\s\S]*?_backupRemember\(res\)/.test(mainSrc));
 }
 
 console.log('\n4. SURFACE — the line under the NVIDIA card (real index.html function):');

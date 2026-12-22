@@ -346,7 +346,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 </style></head><body>
 <div id="gsx-toast"></div>
 <div class="tbar">
-  <div class="tname">A Better Route Planner &mdash; v6.43.2</div>
+  <div class="tname">A Better Route Planner &mdash; v6.44.0</div>
   <button class="launch-btn" onclick="launchMSFS()" title="Launch MSFS 2024 via Steam (no storefront)">&#9654; Launch MSFS</button>
   <div id="cap-badge" onclick="sw('perf')" title="A performance capture is active — it runs independently of ABRP and files automatically when you close the sim." style="display:none;align-items:center;gap:7px;margin-left:10px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb, var(--acc) 16%, transparent);border:1px solid var(--acc);color:var(--acc);font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer">
     <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;animation:cappulse 1.4s ease-in-out infinite"></span>
@@ -377,6 +377,10 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
   <button onclick="openMaintenance()" style="margin-left:12px;background:rgba(70,196,106,0.22);border:1px solid rgba(70,196,106,0.5);border-radius:4px;color:#46c46a;cursor:pointer;font-size:11px;font-family:'JetBrains Mono',monospace;padding:3px 10px">Open Maintenance</button>
   <button onclick="maintAck()" title="Dismiss" style="margin-left:auto;background:none;border:none;color:#46c46a;cursor:pointer;font-size:16px;line-height:1;padding:0;opacity:0.7">&times;</button>
 </div>
+<div id="links-banner" style="display:none;background:rgba(245,166,35,0.13);border-bottom:1px solid rgba(245,166,35,0.4);padding:6px 40px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--acc);letter-spacing:0.02em;flex-shrink:0;align-items:center;gap:10px;flex-wrap:wrap">
+  <span id="links-msg"></span><span id="links-btns" style="display:flex;gap:8px"></span>
+  <button onclick="document.getElementById('links-banner').style.display='none'" title="Dismiss (re-checks next launch)" style="margin-left:auto;background:none;border:none;color:var(--acc);cursor:pointer;font-size:16px;line-height:1;padding:0;opacity:0.7">&times;</button>
+</div>
 <div id="defender-banner" style="display:none;background:rgba(245,166,35,0.13);border-bottom:1px solid rgba(245,166,35,0.4);padding:6px 40px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--acc);letter-spacing:0.02em;flex-shrink:0;align-items:center;gap:10px">
   <span id="defender-msg"></span>
   <button onclick="defenderApplyUi(true)" style="margin-left:12px;background:rgba(245,166,35,0.22);border:1px solid rgba(245,166,35,0.5);border-radius:4px;color:var(--acc);cursor:pointer;font-size:11px;font-family:'JetBrains Mono',monospace;padding:3px 10px">Re-apply</button>
@@ -395,7 +399,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 <div class="sidebar">
   <div class="sb-brand">
     <div class="sb-brand-name">A Better&nbsp;<span class="acc">Route Planner</span></div>
-    <div class="sb-ver">v6.43.2</div>
+    <div class="sb-ver">v6.44.0</div>
   </div>
   <div class="sb-nav">
     <div class="sb-item active" data-tab="dashboard" onclick="sw('dashboard')"><span class="sb-ic">&#9726;</span> Dashboard</div>
@@ -1463,7 +1467,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
   populateSimIntegration();
   populateGsxSettings();
   populateAddonSettings();
-  if(S.cfg.communityFolder)scanAddons();  // re-ensure active aircraft/util junctions on launch
+  if(S.cfg.communityFolder)scanAddons().then(checkAddonLinks).catch(()=>{});  // re-ensure active aircraft/util junctions on launch; v6.44.0: then check every ON add-on is really linked
   renderQlAppList();
   renderFleetPanel();
   // Phase 10: brand-new install (nothing configured, nothing scanned) → guided setup takes over.
@@ -1498,6 +1502,8 @@ window.addEventListener('DOMContentLoaded',async()=>{
       try{
         const res=await window.api.scanFolder(S.cfg.folder);
         if(!res.success||!res.folders)return;
+        // v6.44.0: empty library + a saved airport list = not restored yet. Keep the list as it is.
+        if(!res.folders.length&&(S.cfg.savedRows||[]).length){setScanNote('Scenery library is empty (not restored yet?) — your airport list was left as it is');return;}
         const savedFolders=new Set((S.cfg.savedRows||[]).map(r=>r.folder));
         const newFolders=new Set(res.folders);
         const added=res.folders.filter(f=>!savedFolders.has(f));
@@ -2898,9 +2904,11 @@ async function scanAddons(){
   try{
     const a=await window.api.scanPackages({root:S.cfg.aircraftFolder||'',which:'aircraft'});
     S.acftGroups=(a&&a.groups)||[];
+    S.acftRootExists=!!(a&&a.rootExists);   // v6.44.0: library not restored yet = leave settings alone
   }catch(e){S.acftGroups=[];RLOG('[PKG] aircraft scan error: '+e.message);}
   try{
     const u=await window.api.scanPackages({root:S.cfg.utilFolder||'',which:'util'});
+    S.utilRootExists=!!(u&&u.rootExists);
     const pkgs=[];((u&&u.groups)||[]).forEach(g=>(g.packages||[]).forEach(p=>pkgs.push(p)));
     const seen=new Set();
     S.utilPkgs=pkgs.filter(p=>seen.has(p.name)?false:(seen.add(p.name),true));
@@ -2914,6 +2922,9 @@ async function scanAddons(){
 async function reEnsureAddons(){
   if(!S.cfg.communityFolder)return;
   let changed=false;
+  // v6.44.0 rule: if a library folder isn't there (fresh Windows, not restored yet) leave its ON list
+  // exactly as saved — no pruning, no linking. The links card says "library not restored yet".
+  if(S.acftRootExists){
   const liveIds=new Set(S.acftGroups.map(g=>g.id));
   const act=(S.cfg.aircraftActive||[]).filter(id=>liveIds.has(id));
   if(act.length!==(S.cfg.aircraftActive||[]).length){S.cfg.aircraftActive=act;changed=true;}
@@ -2921,6 +2932,8 @@ async function reEnsureAddons(){
     const g=S.acftGroups.find(x=>x.id===id);
     if(g)try{await window.api.linkPackages({items:g.packages,communityFolder:S.cfg.communityFolder});}catch(e){}
   }
+  }
+  if(S.utilRootExists){
   const liveNames=new Set(S.utilPkgs.map(p=>p.name));
   const uact=(S.cfg.utilActive||[]).filter(n=>liveNames.has(n));
   if(uact.length!==(S.cfg.utilActive||[]).length){S.cfg.utilActive=uact;changed=true;}
@@ -2928,7 +2941,96 @@ async function reEnsureAddons(){
     const p=S.utilPkgs.find(x=>x.name===n);
     if(p)try{await window.api.linkPackages({items:[p],communityFolder:S.cfg.communityFolder});}catch(e){}
   }
+  }
   if(changed)await window.api.saveConfig(S.cfg);
+}
+
+// ── v6.44.0: ARE THE ADD-ONS YOU SWITCHED ON REALLY LINKED? ─────────────────
+// After a fresh Windows + Restore, config.json says add-ons are ON but Community has no links. Each ON
+// add-on lands in one bucket: OK, NEEDS LINK (its library folder is here — offer Rebuild / Turn off) or
+// LIBRARY MISSING (not restored yet — say so and leave the settings alone).
+function _addonLinkItems(){
+  const list=[];   // {kind, id, label, pkgs:[{name, src, rel?, abs?}]}
+  const lib=S.folderPath||S.cfg.folder||'';
+  const join=(a,b)=>a.replace(/[\\/]+$/,'')+'\\'+String(b).replace(/\//g,'\\');
+  for(const name of (S.cfg.activeJunctions||[])){
+    const row=(S.allRows||[]).find(r=>rowLinkNames(r).includes(name));
+    const it=row?rowPkgItems(row).find(x=>x.name===name):{name,rel:name};
+    list.push({kind:'scenery',id:name,label:(row&&row.icao)||name,pkgs:[{name,rel:it.rel,src:lib?join(lib,it.rel):''}]});
+  }
+  for(const id of (S.cfg.aircraftActive||[])){
+    const g=(S.acftGroups||[]).find(x=>x.id===id);
+    list.push({kind:'aircraft',id,label:(g&&g.label)||id,pkgs:g?g.packages.map(p=>({name:p.name,abs:p.abs,src:p.abs})):[{name:id,src:''}]});
+  }
+  for(const n of (S.cfg.utilActive||[])){
+    const p=(S.utilPkgs||[]).find(x=>x.name===n);
+    list.push({kind:'util',id:n,label:n,pkgs:[p?{name:p.name,abs:p.abs,src:p.abs}:{name:n,src:''}]});
+  }
+  return list;
+}
+async function checkAddonLinks(){
+  const ban=document.getElementById('links-banner'),msg=document.getElementById('links-msg'),btns=document.getElementById('links-btns');
+  if(!ban||!msg||!btns||!S.cfg.communityFolder)return null;
+  const list=_addonLinkItems();
+  if(!list.length){ban.style.display='none';S._linkCheck=null;return null;}
+  const items=[];list.forEach((a,i)=>a.pkgs.forEach((p,j)=>items.push({key:i+':'+j,name:p.name,src:p.src})));
+  let r; try{ r=await window.api.linksHealth({communityFolder:S.cfg.communityFolder,items}); }catch(e){ return null; }
+  if(!r||!r.ok)return null;
+  const by={}; r.items.forEach(x=>by[x.key]=x);
+  const need=[],missing=[];
+  list.forEach((a,i)=>{
+    const st=a.pkgs.map((p,j)=>by[i+':'+j]||{});
+    if(st.some(x=>!x.srcExists)) missing.push(a);
+    else if(st.some(x=>x.link!=='link'&&x.link!=='real')) need.push(a);
+  });
+  S._linkCheck={need,missing,communityExists:r.communityExists,detected:r.detected};
+  const parts=[]; let b='';
+  const names=arr=>arr.slice(0,4).map(a=>esc(a.label)).join(', ')+(arr.length>4?' +'+(arr.length-4)+' more':'');
+  const bs='background:rgba(245,166,35,0.22);border:1px solid rgba(245,166,35,0.5);border-radius:4px;color:var(--acc);cursor:pointer;font-size:11px;font-family:\'JetBrains Mono\',monospace;padding:3px 10px';
+  if(!r.communityExists){
+    parts.push('⚠ Community folder not found: '+esc(S.cfg.communityFolder)+(r.detected?'. MSFS is now at '+esc(r.detected)+'.':'. Start MSFS once so it creates it.'));
+    if(r.detected) b+='<button style="'+bs+'" onclick="linksUseDetected()">Use this folder</button>';
+  } else if(need.length){
+    parts.push('⚠ '+need.length+' add-on'+(need.length>1?'s are':' is')+' switched on but not linked in Community ('+names(need)+').');
+    b+='<button style="'+bs+'" onclick="linksRebuild()">Rebuild links</button><button style="'+bs+'" onclick="linksTurnOff()">Turn them off</button>';
+  }
+  if(missing.length) parts.push(missing.length+' add-on'+(missing.length>1?'s are':' is')+' switched on, but '+(missing.length>1?'their':'its')+' library is not restored yet ('+names(missing)+'). Settings left as they are.');
+  if(!parts.length){ban.style.display='none';return S._linkCheck;}
+  msg.innerHTML=parts.join(' &nbsp; '); btns.innerHTML=b; ban.style.display='flex';
+  RLOG('[LINKS] check: '+need.length+' need linking, '+missing.length+' library not restored, community '+(r.communityExists?'ok':'missing'));
+  return S._linkCheck;
+}
+async function linksUseDetected(){
+  const c=S._linkCheck; if(!c||!c.detected)return;
+  if(!confirm('Use this Community folder from now on?\n\n'+c.detected))return;
+  S.cfg.communityFolder=c.detected; await window.api.saveConfig(S.cfg);
+  await scanAddons(); await checkAddonLinks();
+}
+async function linksRebuild(){
+  const c=S._linkCheck; if(!c||!c.need.length)return;
+  const errs=[];
+  for(const a of c.need){
+    try{
+      const res = a.kind==='scenery'
+        ? await window.api.activateScenery({items:a.pkgs.map(p=>({name:p.name,rel:p.rel})),libraryFolder:S.folderPath||S.cfg.folder,communityFolder:S.cfg.communityFolder})
+        : await window.api.linkPackages({items:a.pkgs.map(p=>({name:p.name,abs:p.abs})),communityFolder:S.cfg.communityFolder});
+      if(!res||!res.ok) errs.push(a.label+': '+((res&&res.errors||[]).join('; ')||'failed'));
+    }catch(e){ errs.push(a.label+': '+e.message); }
+  }
+  RLOG('[LINKS] rebuilt '+(c.need.length-errs.length)+' of '+c.need.length+(errs.length?' — '+errs.join(' | '):''));
+  if(errs.length) alert('Some links could not be rebuilt:\n\n'+errs.join('\n'));
+  await checkAddonLinks(); try{renderApts();}catch(e){} try{paintAddons();}catch(e){}
+}
+async function linksTurnOff(){
+  const c=S._linkCheck; if(!c||!c.need.length)return;
+  if(!confirm('Switch these '+c.need.length+' add-on(s) off?\n\n'+c.need.map(a=>a.label).join(', ')+'\n\nNothing is deleted; you can switch them back on any time.'))return;
+  const off=k=>new Set(c.need.filter(a=>a.kind===k).map(a=>a.id));
+  const sc=off('scenery'),ac=off('aircraft'),ut=off('util');
+  S.cfg.activeJunctions=(S.cfg.activeJunctions||[]).filter(x=>!sc.has(x));
+  S.cfg.aircraftActive=(S.cfg.aircraftActive||[]).filter(x=>!ac.has(x));
+  S.cfg.utilActive=(S.cfg.utilActive||[]).filter(x=>!ut.has(x));
+  await window.api.saveConfig(S.cfg);
+  await checkAddonLinks(); try{renderApts();}catch(e){} try{paintAddons();}catch(e){}
 }
 
 function addonSectionHeader(t){
@@ -4947,8 +5049,9 @@ async function quickLaunchAll(dep,arr,acType){
     if(!a.path)continue;
     if(a.autoStart===false)continue;   // unchecked = skip this app for the flight (e.g. vPilot on a non-VATSIM flight)
     const res=await window.api.launchApp({path:a.path});
-    if(res&&!res.ok)RLOG('[LAUNCH] App failed: '+a.name+': '+(res.error||'unknown'));
+    if(res&&!res.ok){RLOG('[LAUNCH] App failed: '+a.name+': '+(res.error||'unknown'));if(res.missing)(S._qlLaunchMissing=S._qlLaunchMissing||[]).push(a.name);}
   }
+  if(S._qlLaunchMissing&&S._qlLaunchMissing.length){const m=S._qlLaunchMissing;S._qlLaunchMissing=[];setTimeout(()=>alert('Not started — not found on this PC:\n\n'+m.join('\n')+'\n\nFix it in Settings → Quick Launch (Find…).'),50);}
   // If any LAUNCHED companion is flagged "close on sim exit", arm the sim-close watcher so it gets
   // killed when the sim closes (Launch + Capture already arms the watcher itself).
   if(apps.some(a=>a&&a.closeOnSimExit&&a.autoStart!==false)){ try{ await window.api.flightWatchCompanions(); }catch(e){} }
@@ -6573,11 +6676,22 @@ function renderQlAppList(){
   const list=document.getElementById('ql-app-list-comp');
   if(!list)return;
   const apps=S.cfg.quickLaunchApps||[];
+  // v6.44.0: after a fresh Windows some apps aren't installed yet — mark them and offer Find
+  if(apps.length&&window.api.pathsExist&&!list._qlChecking){
+    list._qlChecking=true;
+    window.api.pathsExist(apps.map(a=>a.path)).then(ex=>{S._qlMissing=new Set(apps.map((a,i)=>ex[i]?null:a.path).filter(Boolean));list._qlChecking=false;_paintQlAppList(list);}).catch(()=>{list._qlChecking=false;});
+  }
+  _paintQlAppList(list);
+}
+function _paintQlAppList(list){
+  const apps=S.cfg.quickLaunchApps||[];
+  const miss=S._qlMissing||new Set();
   if(!apps.length){list.innerHTML='<div style="font-size:12px;color:var(--ink3);font-family:\'Inter\',sans-serif">No apps configured yet.</div>';return;}
   list.innerHTML=apps.map((a,i)=>`<div style="display:flex;align-items:center;gap:6px">
     <input type="checkbox" ${a.autoStart!==false?'checked':''} onchange="toggleCompanionAutoStart(${i})" style="flex-shrink:0;cursor:pointer;accent-color:var(--acc)" title="Launch this app with MSFS (uncheck to skip it for a flight)">
     <span style="flex:0 0 100px;font-size:12px;color:var(--ink1);font-family:'Inter',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${a.autoStart===false?'opacity:.45':''}" title="${esc(a.name)}">${esc(a.name)}</span>
-    <span style="flex:1;font-size:11px;color:var(--ink3);font-family:'JetBrains Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${a.autoStart===false?'opacity:.45':''}" title="${a.path}">${a.path}</span>
+    <span style="flex:1;font-size:11px;color:var(--ink3);font-family:'JetBrains Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${a.autoStart===false?'opacity:.45':''}" title="${esc(a.path)}">${esc(a.path)}</span>
+    ${miss.has(a.path)?`<span style="flex-shrink:0;font-size:11px;color:var(--amber);font-family:'JetBrains Mono',monospace" title="This file isn't on this PC (yet). Reinstall the app, or point ABRP at its new location.">⚠ not found</span><button class="btn bg bsm" style="flex-shrink:0;padding:2px 7px;font-size:11px" onclick="relocateQuickLaunchApp(${i})">Find…</button>`:''}
     <label style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink2);font-family:'Inter',sans-serif;cursor:pointer;white-space:nowrap" title="Automatically close this app when MSFS closes">
       <input type="checkbox" ${a.closeOnSimExit?'checked':''} onchange="toggleCompanionClose(${i})" style="cursor:pointer"> close on sim exit
     </label>
@@ -6770,7 +6884,11 @@ async function renderBackupPanel(){
   const auto=document.getElementById('backup-auto'); if(auto) auto.checked=(s.auto!==false);
   const dest=esc(s.dest||'');
   let line;
-  if(!s.reachable){
+  if(s.reachable&&s.needsRestore){
+    line='<span style="color:var(--amber)">⚠ Restore first</span> &mdash; this PC has '+s.liveFlights+' flight day'+(s.liveFlights===1?'':'s')+', the backup has <b>'+s.backedUpFlights+'</b>.'
+      +'<br><span style="font-size:11px;color:var(--ink3)">Backing up is paused (also after flights) so this new setup can’t overwrite your good backup. Press <b>Restore from backup</b>.</span>'
+      +'<br><span style="font-size:11px;color:var(--ink4)">'+dest+'</span>';
+  } else if(!s.reachable){
     line='<span style="color:var(--amber)">⚠ Backup drive not found</span> &mdash; <span style="color:var(--ink3)">'+dest+'</span><br><span style="font-size:11px;color:var(--ink3)">Connect the drive (or pick another folder) and press Back up now.</span>';
   } else {
     const behind=s.behind>0;
@@ -6791,9 +6909,22 @@ async function backupRunUi(){
   if(res) res.textContent='';
   let r; try{ r=await window.api.dataBackupRun(); }catch(e){ r={ok:false,error:(e&&e.message)||'error'}; }
   if(btn){ btn.disabled=false; btn.innerHTML='&#128190; Back up now'; }
+  if(r&&r.needsRestore){
+    if(res) res.innerHTML='<span style="color:var(--amber)">⚠ Restore first — nothing on the backup was changed.</span> <span style="font-size:11px;color:var(--ink3)">'+esc(r.error)+'</span>'
+      +'<br><button class="btn bp bsm" style="margin-top:6px" onclick="backupRestoreUi()">Restore from backup</button> <button class="btn bg bsm" style="margin-top:6px" onclick="backupForceUi()">Back up anyway…</button>';
+    renderBackupPanel(); return;
+  }
   if(res) res.innerHTML = r&&r.ok
     ? ('<span style="color:var(--grn)">✓ '+(r.changed?'Backed up':'Already up to date')+' — '+esc(r.human)+', '+r.flights+' flight day'+(r.flights===1?'':'s')+' ('+r.seconds+'s)</span>')
     : ('<span style="color:var(--red)">Backup failed: '+esc((r&&(r.error||(r.errors||[]).join('; ')))||'unknown')+'</span>');
+  renderBackupPanel();
+}
+// v6.44.0: the deliberate override for "Restore first" — only after a plain-words confirm.
+async function backupForceUi(){
+  if(!confirm('Back up THIS PC over the backup anyway?\n\nThis PC looks new: most flight days in the backup are not here. Backing up now copies these settings files (config, routes, profiles, GSX records) over the ones in the backup.\n\nFlights in the backup are never deleted, and the replaced settings files are kept in config\\_history (last 10 versions).\n\nOnly do this if you are sure this PC\'s setup is the one you want to keep.'))return;
+  const res=document.getElementById('backup-result'); if(res) res.textContent='Backing up…';
+  let r; try{ r=await window.api.dataBackupRun({force:true}); }catch(e){ r={ok:false,error:(e&&e.message)||'error'}; }
+  if(res) res.innerHTML = r&&r.ok ? '<span style="color:var(--grn)">✓ Backed up (override) — '+esc(r.human)+'</span>' : '<span style="color:var(--red)">Backup failed: '+esc((r&&(r.error||(r.errors||[]).join('; ')))||'unknown')+'</span>';
   renderBackupPanel();
 }
 async function backupRestoreUi(){
@@ -6810,6 +6941,7 @@ async function backupRestoreUi(){
     +'  • add '+v.addFiles+' file(s) not currently here ('+v.humanAdd+')\n'
     +'  • overwrite '+v.overwriteFiles+' flight file(s) that differ\n'
     +(v.settingsOverwritten.length?('  • replace these settings files: '+v.settingsOverwritten.join(', ')+'\n'):'')
+    +(v.rawSkipped?('  • leave '+v.rawSkipped+' raw flight log(s) in the backup, because their compressed copy is identical (checked byte for byte while restoring)\n'):'')
     +'\nBackup has '+v.flightsInBackup+' flight day(s); you currently have '+v.flightsLive+'.\n\n'
     +'Your current settings are saved to a timestamped copy first, so this is reversible. '
     +'No flight is ever deleted.\n\nProceed?';
@@ -6819,8 +6951,8 @@ async function backupRestoreUi(){
   if(r&&r.ok){
     alert('Restore complete — '+r.flights+' flight day(s) now present.'
       +(r.safetyCopy?('\n\nYour previous settings were saved to:\n'+r.safetyCopy):'')
-      +'\n\nABRP will reload.');
-    location.reload();
+      +'\n\nABRP will now restart.');
+    try{ await window.api.appRestart(); }catch(e){ location.reload(); }
   } else if(res) res.innerHTML='<span style="color:var(--red)">Restore failed: '+esc((r&&(r.error||(r.errors||[]).join('; ')))||'unknown')+'</span>';
 }
 async function backupBrowseUi(){
@@ -6971,6 +7103,7 @@ function nvcpResultHtml(r){
   if(c.copied) return '&#10003; Backed up and copied to D:'+arch+'.';
   const why = c.reason==='unreachable' ? 'backup folder not found'
             : c.reason==='capture'     ? 'a capture is running; it copies after the flight files'
+            : c.reason==='restore'     ? 'this PC looks new next to the backup; restore from backup first'
             : 'copy failed: '+esc(c.error||'unknown error');
   return '&#10003; Saved on this PC'+arch+'; <b>&#9888; not yet copied to D:</b> ('+why+').';
 }
@@ -6994,6 +7127,12 @@ async function addQuickLaunchApp(){
   renderQlAppList();
 }
 
+async function relocateQuickLaunchApp(idx){
+  const apps=S.cfg.quickLaunchApps||[]; if(!apps[idx])return;
+  const res=await window.api.browseFile(); if(!res||!res.filePath)return;
+  apps[idx].path=res.filePath; S.cfg.quickLaunchApps=apps;
+  await window.api.saveConfig(S.cfg); renderQlAppList();
+}
 async function removeQuickLaunchApp(idx){
   const apps=S.cfg.quickLaunchApps||[];
   apps.splice(idx,1);
@@ -9711,5 +9850,5 @@ async function downloadCommunityRoutes(){
 
 </script><div style="position:fixed;bottom:8px;right:12px;font-size:10px;color:var(--ink3);
   font-family:'JetBrains Mono',monospace;letter-spacing:.05em;z-index:9999;
-  pointer-events:none;">v6.43.2</div>
+  pointer-events:none;">v6.44.0</div>
 </body></html>

@@ -1,4 +1,4 @@
-# A Better Route Planner — v6.43.2
+# A Better Route Planner — v6.44.0
 
 A Windows Electron desktop app for Microsoft Flight Simulator 2024. Scans your 3rd-party scenery folder, detects installed airports by ICAO code, fetches real scheduled airline routes via SayIntentions.AI, and provides flight planning tools powered by live weather.
 
@@ -320,6 +320,8 @@ Key log prefixes:
 ## Changelog
 
 ```
+v6.44.0 BACKUP & RESTORE, READY FOR A CLEAN WINDOWS REINSTALL: (1) one shared list drives backup, restore and Setup export, and now includes Sim Profiles, the GSX records (ledger, removed, parked), the queued-test inbox and window positions; a test fails if a must-keep file is ever left out. (2) A new or empty ABRP can no longer overwrite a good backup: Back up now, the after-flight backup and tools\backup-data.js all refuse with "Restore first" (the command-line tool exits 3) and change nothing; a deliberate "Back up anyway" asks first. Replaced settings files on the backup are kept in config\_history (newest 10). (3) Restore blocks every save while it runs, then fully restarts ABRP; raw flight logs whose .gz is byte-identical stay in the backup instead of filling C: again. (4) A startup check finds add-ons that are switched on but not linked in Community and offers Rebuild links / Turn them off; if an add-on library is not restored yet it says so and leaves your settings alone (aircraft/utility auto-linking follows the same rule; an empty scenery folder no longer wipes the airport list). A moved Community folder is detected. (5) Quick launch marks apps that are not on this PC ("not found" + Find...) instead of claiming they launched.
+
 v6.43.2 FIX: the NVIDIA card's "Last backup" now shows when you last pressed Back up NVCP Settings. It used to show the date of the NVIDIA settings file itself, so it looked stale right after a backup. Installs with no press recorded yet still show the file date until the next press.
 
 v6.43.1 NVIDIA BACKUP REACHES D: RIGHT AWAY. Maintenance → Back up NVCP Settings now also runs the normal data backup (the same additive one as Back up now), so the new NVIDIA files land in your D: backup immediately instead of on the next Back up now or flight. The card says "Backed up and copied to D:", or "Saved on this PC; not yet copied to D:" with the reason (backup folder not found, or a capture is running). The NVIDIA backup itself never fails because of D:.

@@ -84,7 +84,10 @@ contextBridge.exposeInMainWorld('api', {
   clipboardWriteText: (t)   => ipcRenderer.invoke('clipboard-write-text', t),
   perfArchiveRaw:     ()    => ipcRenderer.invoke('perf-archive-raw'),
   dataBackupStatus:   ()    => ipcRenderer.invoke('data-backup-status'),   // v6.13.0: flight-log + settings backup
-  dataBackupRun:      ()    => ipcRenderer.invoke('data-backup-run'),
+  dataBackupRun:      (opts) => ipcRenderer.invoke('data-backup-run', opts),   // v6.44.0: {force} = back up a new-looking profile anyway
+  appRestart:         ()    => ipcRenderer.invoke('app-restart'),
+  pathsExist:         (a)   => ipcRenderer.invoke('paths-exist', a),           // v6.44.0: quick-launch "not found"             // v6.44.0: full restart after Restore
+  linksHealth:        (o)   => ipcRenderer.invoke('links-health', o),        // v6.44.0: are ON add-ons really linked?
   dataBackupPreview:  ()    => ipcRenderer.invoke('data-backup-preview-restore'),
   dataBackupRestore:  ()    => ipcRenderer.invoke('data-backup-restore'),
   dataBackupBrowse:   ()    => ipcRenderer.invoke('data-backup-browse'),

@@ -12,6 +12,14 @@ const { spawn } = require('child_process');
 // app.getPath('userData') call. Folder becomes %APPDATA%\A Better Route Planner\
 app.setName('A Better Route Planner');
 const USER_DATA = app.getPath('userData');
+// v6.44.0: while a Restore copies files in, NOTHING from the window may save — an old timer saving the
+// pre-restore settings would put them back over the restored config.json. Every ipcMain.handle is
+// wrapped once here (before any handler is registered); writeFileAtomic refuses too.
+let _restoring = false;
+const _RESTORE_ALLOWED = new Set(['data-backup-restore', 'data-backup-status', 'app-restart']);
+{ const _handle = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (ch, fn) => _handle(ch, (ev, ...a) => (_restoring && !_RESTORE_ALLOWED.has(ch))
+    ? { ok:false, restoring:true, error:'A restore is in progress — ABRP restarts when it finishes.' } : fn(ev, ...a)); }
 if (!fs.existsSync(USER_DATA)) fs.mkdirSync(USER_DATA, { recursive: true });
 // (v6.43.0: the one-time copy from the pre-rename "dean-msfs-route-finder" folder / ~/.dean_msfs_v4.json
 // was removed — every install that needed it migrated long ago.)
@@ -664,6 +672,7 @@ const CFG = path.join(USER_DATA, 'config.json');
 // mid-write can otherwise leave a truncated file — load-config/si-get-* would then silently start
 // "fresh", losing settings or the never-pruned 20k route snapshot. rename on the same volume is atomic.
 function writeFileAtomic(file, data){
+  if (_restoring) throw new Error('restore in progress — not saved: ' + path.basename(file));
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, data);
   fs.renameSync(tmp, file);
@@ -1085,10 +1094,10 @@ function pkgScanGroups(dir){
 ipcMain.handle('scan-packages', (_, {root, which}) => {
   const dir = pkgResolveRoot(root, which);
   try{
-    if(!fs.existsSync(dir)){ LOG.info('[PKG] root not found:', dir); return {ok:true, root:dir, groups:[]}; }
+    if(!fs.existsSync(dir)){ LOG.info('[PKG] root not found:', dir); return {ok:true, root:dir, rootExists:false, groups:[]}; }
     const groups = pkgScanGroups(dir);
     LOG.info('[PKG] scan', dir, '→', groups.length, 'group(s)');
-    return {ok:true, root:dir, groups};
+    return {ok:true, root:dir, rootExists:true, groups};
   }catch(e){ LOG.error('[PKG] scan failed:', e.message); return {ok:false, error:e.message, groups:[]}; }
 });
 
@@ -1353,7 +1362,7 @@ ipcMain.handle('fetch-datis', async (_, {icao}) => {
   }
 });
 
-ipcMain.handle('msfs-detect', () => {
+function msfsDetect(){
   const home = os.homedir();
   const steamCommunity = path.join(home, 'AppData', 'Roaming', 'Microsoft Flight Simulator 2024', 'Packages', 'Community');
   const storeCommunity = path.join(home, 'AppData', 'Local', 'Packages', 'Microsoft.Limitless_8wekyb3d8bbwe', 'LocalCache', 'Packages', 'Community');
@@ -1372,6 +1381,19 @@ ipcMain.handle('msfs-detect', () => {
   }
   LOG.info('[DETECT] MSFS 2024 not found at known paths' + (has2020 ? ' (MSFS 2020 present)' : ''));
   return {version: null, communityFolder: null, edition: has2020 ? '2020' : null};
+}
+ipcMain.handle('msfs-detect', () => msfsDetect());
+// v6.44.0: are the add-ons your settings say are ON actually linked? (fresh Windows: settings restored,
+// Community links gone). items: [{key, name, src}] — src = the add-on's folder in its library.
+ipcMain.handle('links-health', (_, {communityFolder, items}) => {
+  const community = communityFolder || '';
+  const communityExists = !!community && fs.existsSync(community);
+  let detected = null;
+  if (!communityExists) { try { detected = msfsDetect().communityFolder; } catch(_){} }
+  const out = (items || []).map(it => ({ key: it.key,
+    srcExists: !!it.src && fs.existsSync(it.src),
+    link: communityExists ? JUNC.linkState(path.join(community, it.name)) : 'none' }));
+  return { ok:true, communityExists, detected, items: out };
 });
 
 ipcMain.handle('launch-msfs', (_, {version, steamExePath}) => {
@@ -1457,6 +1479,8 @@ ipcMain.handle('browse-file', async () => {
 
 ipcMain.handle('launch-app', (_, {path: appPath}) => {
   try {
+    // v6.44.0: a missing app used to report "launched" (spawn only fails later, asynchronously).
+    if (!appPath || !fs.existsSync(appPath)) { LOG.warn('[LAUNCH] app not found:', appPath); return {ok:false, missing:true, error:'not found: ' + appPath}; }
     const isBat = /\.(bat|cmd)$/i.test(appPath || '');
     // Windows can't spawn a .bat/.cmd directly — it must run through cmd.exe.
     // Run it from its own folder (batch files often assume relative paths) and
@@ -1464,6 +1488,7 @@ ipcMain.handle('launch-app', (_, {path: appPath}) => {
     const child = isBat
       ? spawn('cmd', ['/c', appPath], {detached: true, stdio: 'ignore', cwd: path.dirname(appPath), windowsHide: true})
       : spawn(appPath, [], {detached: true, stdio: 'ignore'});
+    child.on('error', e => LOG.error('[LAUNCH] ' + appPath + ' failed: ' + e.message));
     child.unref();
     LOG.info('[LAUNCH] App launched:', appPath, isBat ? '(via cmd)' : '');
     return {ok: true};
@@ -2034,7 +2059,8 @@ ipcMain.handle('defender-change', async (_, { action, saved }) => {
 // One .zip of the three files that define an ABRP install: config.json (all settings) +
 // routeRegistry.json + routeSnapshot.json. Flight logs (Sessions, GBs) are deliberately excluded.
 // Import validates first, backs up the current files, then swaps in — reload finishes it.
-const SETUP_FILES = ['config.json','routeRegistry.json','routeSnapshot.json','lab_state.json','sim_profiles.json','gsx_ledger.json','gsx_removed.json'];
+// v6.44.0: the same list Backup & Restore use (lib/data_backup.js), so export/import can't drift from it.
+const SETUP_FILES = require('./lib/data_backup.js').SETTINGS_FILES;
 function psq(s){ return `'${String(s).replace(/'/g,"''")}'`; }
 ipcMain.handle('setup-export', async () => {
   try {
@@ -2194,17 +2220,17 @@ ipcMain.handle('data-backup-status', () => {
 });
 // The one "Back up now" run — shared by the Maintenance button and (v6.43.1) the NVIDIA card, so a
 // fresh NVIDIA backup reaches D: straight away instead of on the next manual run / flight.
-function _runDataBackup(){
+function _runDataBackup(opts){
   // A capture writes into Sessions as it files; copying mid-write would grab a half-written flight.
   // (Harmless — the next run fixes it — but better to just wait.)
   if (isCaptureRunning()) return { ok:false, captureRunning:true, error:'A capture is armed or recording — back up once the flight has filed.' };
-  const res = _dataBackup.backupData(USER_DATA, _backupDest(), m => LOG.info('[BACKUP] ' + m));
+  const res = _dataBackup.backupData(USER_DATA, _backupDest(), m => LOG.info('[BACKUP] ' + m), { force: !!(opts && opts.force) });
   _backupRemember(res);
   LOG.info('[BACKUP] ' + (res.ok ? ('ok — ' + res.human + ', ' + res.flights + ' flight days -> ' + res.dest) : ('FAILED — ' + (res.error || res.errors.join('; ')))));
   return res;
 }
-ipcMain.handle('data-backup-run', () => {
-  try { return _runDataBackup(); }
+ipcMain.handle('data-backup-run', (_, opts) => {
+  try { return _runDataBackup(opts); }
   catch(e){ return { ok:false, error:e.message }; }
 });
 ipcMain.handle('data-backup-preview-restore', () => {
@@ -2214,10 +2240,24 @@ ipcMain.handle('data-backup-preview-restore', () => {
 ipcMain.handle('data-backup-restore', () => {
   try {
     if (isCaptureRunning()) return { ok:false, error:'A capture is armed or recording — restore once the flight has filed.' };
-    const res = _dataBackup.restoreData(USER_DATA, _backupDest(), {});
+    _restoring = true;   // v6.44.0: blocks every save from the window until ABRP restarts
+    let res;
+    try { res = _dataBackup.restoreData(USER_DATA, _backupDest(), {}); }
+    finally { if (!res || !res.ok) _restoring = false; }   // success: stays blocked until the restart
     LOG.info('[RESTORE] ' + (res.ok ? ('ok — ' + res.flights + ' flight days now present; pre-restore copy: ' + (res.safetyCopy || 'none')) : ('FAILED — ' + (res.error || res.errors.join('; ')))));
     return res;
   } catch(e){ return { ok:false, error:e.message }; }
+});
+// v6.44.0: after a Restore, a FULL restart (not a window reload) so nothing held in memory by the old
+// session can write over the restored files. Skips the close prompt and the quit-time add-on cleanup,
+// which would otherwise edit the freshly restored config.json on the way out.
+// v6.44.0: which of these files exist (quick-launch list marks missing apps after a fresh Windows).
+ipcMain.handle('paths-exist', (_, paths) => (paths || []).map(p => { try { return !!p && fs.existsSync(p); } catch(_){ return false; } }));
+ipcMain.handle('app-restart', () => {
+  LOG.info('[RESTORE] restarting ABRP');
+  _perfAllowClose = true; _cleanupDone = true;
+  app.relaunch(); app.exit(0);
+  return { ok:true };
 });
 ipcMain.handle('data-backup-browse', async () => {
   try {
@@ -2279,7 +2319,7 @@ ipcMain.handle('nvcp-backup', () => {
     try {
       const r = _runDataBackup();
       copy = r.ok ? { copied:true, dest:r.dest }
-           : { copied:false, reason: r.captureRunning ? 'capture' : (r.unreachable ? 'unreachable' : 'error'), error: r.error || (r.errors||[]).join('; ') };
+           : { copied:false, reason: r.captureRunning ? 'capture' : (r.needsRestore ? 'restore' : (r.unreachable ? 'unreachable' : 'error')), error: r.error || (r.errors||[]).join('; ') };
     } catch(e){ copy = { copied:false, reason:'error', error:e.message }; }
     LOG.info('[NVCP] copy to backup folder: ' + (copy.copied ? 'ok' : (copy.reason + ' — ' + (copy.error||''))));
     return { ok:true, dir, archived, copy, pressedAt };

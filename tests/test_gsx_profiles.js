@@ -117,7 +117,7 @@ ok(!/function gsxPlaceFile/.test(mainSrc), 'old date-only placement is gone');
 ok(/notScenery=all\.filter\(f=>!GSXP\.hasPackage/.test(mainSrc) && /return \{success:true,folders,pkgMap,notScenery\}/.test(mainSrc), 'scan-folder leaves out non-scenery folders');
 ok(/if\(GSXP\.isProfileOnly\(p\)\)\{ gsxPaths\.push\(p\)/.test(mainSrc) && /if\(GSXP\.isProfileOnly\(tmp\)\)\{ gsxPaths\.push\(p\)/.test(mainSrc), 'scenery drop routes GSX downloads (folder or archive) to GSX');
 ok(/return \{ok:false, editions:true, choices:eds\}/.test(mainSrc) && /variant!=='\*'/.test(mainSrc), 'GSX drop asks about editions; "install all" variant works');
-ok(/'gsx_ledger\.json','gsx_removed\.json'\]/.test(mainSrc), 'record + removed list are part of Export My Setup');
+ok(/SETUP_FILES = require\('\.\/lib\/data_backup\.js'\)\.SETTINGS_FILES/.test(mainSrc) && ['gsx_ledger.json','gsx_removed.json','gsx_parked.json'].every(f => require('../lib/data_backup.js').SETTINGS_FILES.includes(f)), 'record + removed list are part of Export My Setup (v6.44.0: via the shared backup list)');
 ok(/gsxHealth:/.test(pre) && /gsxMoveToBackup:/.test(pre), 'preload bridges present');
 ok(/await procFolders\(res\.folders,res\.pkgMap\)/.test(html), 'launch-time library refresh keeps wrapper info (KLAS) — was dropped before');
 ok(/id="gsxh-btn"/.test(html) && /onclick="gsxHealthRun\(\)"/.test(html), 'Maintenance → GSX Profile Check button present');
