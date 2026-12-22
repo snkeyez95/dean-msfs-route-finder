@@ -11,7 +11,7 @@ metadata:
 > Keep this file CURRENT-STATE only. Full history lives in the roadmap plan
 > `imperative-drifting-rain.md` + git log. Rewritten 2026-12-19 (it had drifted to v6.19.0/August).
 
-## CURRENT: v6.44.0 pushed 2026-12-22 — Dean must OK the release before release.bat (6.43.2 released)
+## CURRENT: v6.44.0 released + verified 2026-12-22 (installed app backs up normally; new files reached D:)
 
 v6.44.0 = Backup & Restore ready for a clean Windows reinstall (Dean is preparing one):
 - ONE list (lib/data_backup.js MANIFEST) drives backup, restore, pre-restore copy, Setup export. Adds
