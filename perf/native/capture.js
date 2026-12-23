@@ -237,6 +237,9 @@ async function runAutoCapture(opts) {
   // from the 1 Hz stream; re-attaches across reconnects). result() is null until a real touchdown.
   const landing = new LandingTracker();
   try { sampler.enableLanding(landing); } catch (_) {}
+  // v6.45.0: the sim's own clock vs the PC clock — a custom sim time moves the sunrise/sunset tags (sun.js)
+  const simClock = new (require('./sun.js').SimClock)();
+  try { sampler.enableSimClock(simClock); } catch (_) {}
   let lastMovingTs = null, wasAirborne = false, endedOnGround = true;
   // v6.6.1 — parking-brake end-trim anchor (Dean 2026-07-09): the START of the trailing UNBROKEN
   // "parked" streak (brake set, not moving). An explicit release (brake===false) or real ground
@@ -377,6 +380,8 @@ async function runAutoCapture(opts) {
   // brake-set-and-held streak this flight (never set, released before the end, or the aircraft doesn't
   // drive the SimVar) → engine.js falls back to the teardown heuristic, unchanged from before.
   const brakeAnchorS = brakeAnchorTs != null ? (brakeAnchorTs - recordingWallStart) : null;
+
+  try { const off = simClock.offsetS(); if (off != null) settings.sim_clock_offset_s = off; } catch (_) {}
 
   const sessionDir = fileSession({
     rawCsvPath: tmpCsv, settings, vram: vram.summarize(), startedAt,

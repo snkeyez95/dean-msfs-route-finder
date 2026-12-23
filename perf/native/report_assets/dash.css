@@ -53,3 +53,6 @@ details.summ>summary::-webkit-details-marker{display:none}
 details.summ>summary::before{content:'▸';display:inline-block;width:14px;color:var(--text-faint);transition:transform .15s}
 details.summ[open]>summary::before{transform:rotate(90deg)}
 details.summ[open]{padding-bottom:12px}
+  /* v6.45.0 Light (sunrise / sunset / night) filter above the flight table */
+  .sunbar { margin:4px 0 10px; }
+  .sunbar select { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:12px; }

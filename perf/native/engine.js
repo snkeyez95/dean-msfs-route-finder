@@ -238,6 +238,22 @@ function fileSession(opts) {
   };
   fs.writeFileSync(path.join(sessionDir, 'summary.json'), JSON.stringify(summary, null, 2));
 
+  // v6.45.0: sunrise / sunset / golden-hour / night at takeoff and landing. Takeoff + landing come from the
+  // telemetry phase column; the airports' positions from ABRP's airport list; the clock is the PC clock
+  // unless the sim's own clock (sim_clock_offset_s, read over SimConnect) was set more than 15 min away.
+  // Set on settings BEFORE the report so its header shows it; copied onto the index entry below.
+  try {
+    const SUN = require('./sun.js');
+    const ft = SUN.flightTimes(SUN.rowsFrom(telemetryRows, TELEMETRY_COLUMNS));
+    const ll = SUN.airportIndex(sessionsDir);
+    const depLL = settings.dep_icao ? ll.get(String(settings.dep_icao).toUpperCase()) : null;
+    const arrLL = settings.arr_icao ? ll.get(String(settings.arr_icao).toUpperCase()) : null;
+    if (ft && recordingWallStart && (depLL || arrLL)) {
+      settings.sun = SUN.flightSun({ startMs: recordingWallStart * 1000, takeoffS: ft.takeoffS, landingS: ft.landingS,
+        depLL, arrLL, simOffsetS: settings.sim_clock_offset_s });
+    }
+  } catch (_) {}
+
   // 3. report.html (proven byte-identical writer)
   // v6.17.0: the Flight Debrief ranks this flight against the ones before it, so the report needs the
   // prior index entries. Read the index ONCE here and reuse it for updateIndex + the dashboard below —
@@ -276,6 +292,8 @@ function fileSession(opts) {
     ...(settings.autofps_active ? { autofps_active: true } : {}),
     // v6.22.0: landing performance (touchdown FPM/G/gs/rating/bounce) — absent on flights with no touchdown
     ...(settings.landing ? { landing: settings.landing } : {}),
+    // v6.45.0: sun at takeoff / landing (sunrise · sunset · night · day) — absent when it couldn't be worked out
+    ...(settings.sun ? { sun: settings.sun } : {}),
     // v6.25.0: Windows ran out of UDP ports during this flight (count of Tcpip 4266 events)
     ...(settings.udp && settings.udp.exhaustion_events && settings.udp.exhaustion_events.length
       ? { udp_exhaustion: settings.udp.exhaustion_events.length } : {}),

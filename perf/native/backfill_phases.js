@@ -29,8 +29,8 @@ const TRIM_V = 'teardown';   // marker: this sidecar carries the v6.6 teardown-c
 const PERIODIC_V = 'skip1-bridge'; // classifier version stamped into the sidecar; a change forces a one-time reclassification of every flight (v6.12.2 = dropped-spike bridging)
 const VRAM_V = 'anchor-trim-deblip';  // v6.26.1: + gate-blip debounce (a 1-s "airborne" flicker while parked no longer drops a taxi phase). Earlier marker: bump to force a one-time sidecar recompute (v6.17.0: the end trim now reproduces the capture's own brake/movement anchor instead of re-deriving it, so max/spike/perceptible + the phase split match the flight's summary)
 const PHASE_V = 'deblip';      // v6.26.1: stamped on sidecars whose phase split ignores sub-10-s ground blips — main.js prefers these taxi phases
-const DASH_V = '2';   // must match data-dash-v in report_combined.js
-const REPORT_V = 'chart-grip-v1'; // v6.39.2: bigger legend chips + drag-to-resize chart grip. Before: 'deblip-v1' // v6.26.1: one-time regen so the taxi rows + bounce count reflect the gate-blip fix. Earlier marker: bump to force a one-time report.html regen for ALL flights (v6.19.5: FPS chart line reads from the smoothed series instead of reciprocated per-frame spikes)
+const DASH_V = '3';   // must match data-dash-v in report_combined.js
+const REPORT_V = 'sun-v1'; // v6.45.0: report header shows the sunrise/sunset/night tags. Before: 'chart-grip-v1' // v6.39.2: bigger legend chips + drag-to-resize chart grip. Before: 'deblip-v1' // v6.26.1: one-time regen so the taxi rows + bounce count reflect the gate-blip fix. Earlier marker: bump to force a one-time report.html regen for ALL flights (v6.19.5: FPS chart line reads from the smoothed series instead of reciprocated per-frame spikes)
 const r2 = n => Math.round(n * 100) / 100;
 const r1 = n => Math.round(n * 10) / 10;
 
@@ -263,6 +263,29 @@ function runBackfill(sessionsDir, tpIcaos) {
       const ld = correctedLanding(summary, ext);
       if (ld && s.landing && s.landing.bounce_count !== ld.bounce_count) { s.landing = Object.assign({}, s.landing, { bounce_count: ld.bounce_count }); indexDirty = true; }
     } catch (_) {}
+    // v6.45.0: sun at takeoff / landing onto the index entry (once per flight, again when SUN_V bumps).
+    // Times from the telemetry phase column; flights older than telemetry (no phase log) use the
+    // recording start (= takeoff roll) and its length, marked approximate. Skipped (retried next launch)
+    // when neither airport's position is known.
+    try {
+      const SUN = require('./sun.js');
+      if (!s.sun || s.sun.v !== SUN.SUN_V) {
+        const st = summary.settings || {};
+        const dep = String(s.dep_icao || st.dep_icao || (ext && ext.dep_icao) || '').toUpperCase();
+        const arr = String(s.arr_icao || st.arr_icao || (ext && ext.arr_icao) || '').toUpperCase();
+        const ll = SUN.airportIndex(sessionsDir), depLL = dep ? ll.get(dep) : null, arrLL = arr ? ll.get(arr) : null;
+        const startMs = new Date(String(summary.timestamp || s.timestamp)).getTime();
+        if ((depLL || arrLL) && isFinite(startMs)) {
+          let tel = null; try { tel = readTelemetry(dir); } catch (_) {}
+          let ft = null, approx = false;
+          if (tel && tel.length) ft = SUN.flightTimes(tel);
+          else { const d = (summary.smoothness || {}).duration_seconds; if (d) { ft = { takeoffS: 0, landingS: d }; approx = true; } }
+          if (ft) { s.sun = SUN.flightSun({ startMs, takeoffS: ft.takeoffS, landingS: ft.landingS, depLL, arrLL,
+            simOffsetS: st.sim_clock_offset_s, approx }); indexDirty = true; }
+        }
+      }
+      if (s.sun) summary.settings = Object.assign({}, summary.settings, { sun: s.sun });   // in memory only: the report header reads it
+    } catch (_) {}
     // regenerate the report from the trimmed data (idempotent via ext.report_trim_v)
     // v6.39.1: a flight logged with an impossible CPU clock (perf-counter glitch) redraws its report once so
     // the debrief + chart drop the bad reading (thermal.cpuMhzOk). summary.json stays as captured.
@@ -286,7 +309,7 @@ function runBackfill(sessionsDir, tpIcaos) {
   let dashStale = false;
   try { dashStale = (idx.sessions || []).length > 0 && !fs.readFileSync(path.join(sessionsDir, 'combined_report.html'), 'utf8').includes('data-dash-v="' + DASH_V + '"'); }
   catch (_) { dashStale = (idx.sessions || []).length > 0; }
-  if (reports > 0 || dashStale) { try { fs.writeFileSync(path.join(sessionsDir, 'combined_report.html'), buildCombinedReport(idx.sessions || [])); } catch (_) {} }
+  if (reports > 0 || dashStale || indexDirty) { try { fs.writeFileSync(path.join(sessionsDir, 'combined_report.html'), buildCombinedReport(idx.sessions || [])); } catch (_) {} }
   return { corrected, skipped, noData, reports };
 }
 

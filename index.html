@@ -50,7 +50,7 @@ body{font-family:'Inter',-apple-system,sans-serif;background:var(--bg0);color:va
 .sb-brand-name{font-size:14px;font-weight:700;letter-spacing:-0.03em;color:var(--ink0);line-height:1.1}
 .sb-brand-name .acc{color:var(--acc);font-family:'JetBrains Mono',monospace}
 .sb-ver{font-size:10px;color:var(--ink4);font-family:'JetBrains Mono',monospace;margin-top:3px}
-.sb-nav{padding:6px 0;flex:1;overflow-y:auto}
+.sb-nav{padding:6px 0;flex:1;overflow-y:auto;overflow-x:hidden}   /* v6.45.0: a 4-digit Plan a Flight count made the list scroll sideways */
 .sb-item{display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:13px;font-weight:500;color:var(--ink3);cursor:pointer;user-select:none;transition:color .12s,background .12s;white-space:nowrap}
 .sb-item:hover{color:var(--ink2);background:var(--bg2)}
 .sb-item.active{color:var(--acc);background:var(--acc3)}
@@ -346,7 +346,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 </style></head><body>
 <div id="gsx-toast"></div>
 <div class="tbar">
-  <div class="tname">A Better Route Planner &mdash; v6.44.0</div>
+  <div class="tname">A Better Route Planner &mdash; v6.45.0</div>
   <button class="launch-btn" onclick="launchMSFS()" title="Launch MSFS 2024 via Steam (no storefront)">&#9654; Launch MSFS</button>
   <div id="cap-badge" onclick="sw('perf')" title="A performance capture is active — it runs independently of ABRP and files automatically when you close the sim." style="display:none;align-items:center;gap:7px;margin-left:10px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb, var(--acc) 16%, transparent);border:1px solid var(--acc);color:var(--acc);font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer">
     <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;animation:cappulse 1.4s ease-in-out infinite"></span>
@@ -399,7 +399,7 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
 <div class="sidebar">
   <div class="sb-brand">
     <div class="sb-brand-name">A Better&nbsp;<span class="acc">Route Planner</span></div>
-    <div class="sb-ver">v6.44.0</div>
+    <div class="sb-ver">v6.45.0</div>
   </div>
   <div class="sb-nav">
     <div class="sb-item active" data-tab="dashboard" onclick="sw('dashboard')"><span class="sb-ic">&#9726;</span> Dashboard</div>
@@ -572,6 +572,9 @@ html[data-theme="light"] #perf-compare select{color-scheme:light}
         <option value="wx-worst">Sort: Worst weather</option>
         <option value="wx-best">Sort: Best weather</option>
         <option value="snow">Sort: Snow (both ends first)</option>
+        <option value="sun">Sort: Sunrise or sunset, either end (if you leave now)</option>
+        <option value="sun-dep-sunrise">Sort: Sunrise departure (if you leave now)</option>
+        <option value="sun-arr-sunset">Sort: Sunset arrival (if you leave now)</option>
         <option value="reliable">Sort: Most reliable</option>
       </select>
       <button class="btn bg bsm" id="normal-export" onclick="exportCSV()" style="margin-left:auto">&#11015; Export CSV</button>
@@ -3832,6 +3835,7 @@ function getRoutes(){
     if(srt==='dist')return(routeNm(a)||0)-(routeNm(b)||0);
     if(srt==='reliable')return(b.times_seen||0)-(a.times_seen||0);
     if(srt==='snow'){const d=snowCmp(a,b);if(d)return d;}
+    if(srt.indexOf('sun')===0){const d=sunCmp(a,b,srt);if(d)return d;}
     if(srt==='wx-worst'||srt==='wx-best'){
       // Stale observations (>3h — e.g. airports that don't report overnight) can't be trusted to
       // rank an airport "best" OR "worst": park them at a middling score so fresh data wins the
@@ -3915,7 +3919,7 @@ function renderRoutes(){
   {const fn=document.getElementById('fresh-note'); if(fn){ const h=freshNoteHtml(); fn.innerHTML=h; fn.style.display=h?'block':'none'; }}
   const cnt=rs.length, flights=rs.reduce((n,r)=>n+(r._grp?r._grp.n:1),0);
   const regSize=Object.keys(S.routeRegistry).length;
-  document.getElementById('rcnt').textContent=cnt+' route'+(cnt!==1?'s':'')+' found'+(flights>cnt?' · '+flights+' flights':'')+(regSize?'':' — paste cookie and click Refresh Routes');
+  document.getElementById('rcnt').textContent=cnt+' route'+(cnt!==1?'s':'')+' found'+(flights>cnt?' · '+flights+' flights':'')+(regSize?'':' — paste cookie and click Refresh Routes')+sunSortNote(rs);
   if(!cnt){
     const msg=!regSize
       ?'Fastest start: download the free Community Routes database (10,000+ real routes, no account needed). Or paste your SayIntentions cookie in Settings and click Refresh Routes.'
@@ -3933,7 +3937,7 @@ function renderRoutes(){
     const dur=r._grp&&r._grp.med?'~'+fmtFlightLen(r._grp.med):fmtFlightLen(r.flight_length);
     const durTip=r._grp&&r._grp.min?' title="Usual time across '+r._grp.n+' flights; range '+fmtFlightLen(r._grp.min)+'–'+fmtFlightLen(r._grp.max)+'"':'';
     const dist=routeNm(r)!=null?routeNm(r)+' nm':'—';
-    const _wxPill=getWxPill(r,i);
+    const _wxPill=getWxPill(r,i)+sunMark(r);
     const _vsPill=VSCORE.on?getVatsimPill(r):'';    // 📡 stacked under the WX pill only while the toggle is on
     const main=`<tr class="dr${isO?' open':''}" onclick="togR(${i})">
       <td style="color:var(--ink3);font-size:11px;padding-left:16px;text-align:center;vertical-align:middle">${isO?'&#9660;':'&#9658;'}</td>
@@ -4250,6 +4254,7 @@ function getFreeRouteResults(){
     if(srt==='dist')return(routeNm(a)||0)-(routeNm(b)||0);
     if(srt==='reliable')return(b.times_seen||0)-(a.times_seen||0);
     if(srt==='snow'){const d=snowCmp(a,b);if(d)return d;}
+    if(srt.indexOf('sun')===0){const d=sunCmp(a,b,srt);if(d)return d;}
     if(srt==='wx-worst'||srt==='wx-best'){
       // Stale observations (>3h — e.g. airports that don't report overnight) can't be trusted to
       // rank an airport "best" OR "worst": park them at a middling score so fresh data wins the
@@ -4363,7 +4368,7 @@ function renderFreeRouteResults(){
     const dep=r.departure_airport,arr=r.arrival_airport;
     const depM=S.metarCache[dep.toUpperCase()];
     const arrM=S.metarCache[arr.toUpperCase()];
-    const _wxPill=(depM||arrM)?getWxPill(r,-1):'<span style="color:#444;font-size:10px;font-family:monospace;pointer-events:none;min-width:86px;display:inline-block;text-align:center">&#9679; WX N/A</span>';
+    const _wxPill=((depM||arrM)?getWxPill(r,-1):'<span style="color:#444;font-size:10px;font-family:monospace;pointer-events:none;min-width:86px;display:inline-block;text-align:center">&#9679; WX N/A</span>')+sunMark(r);
     const main=`<tr class="dr${isO?' open':''}" onclick="togFrR(${i})">
       <td style="color:var(--ink3);font-size:11px;padding-left:16px;text-align:center;vertical-align:middle">${isO?'&#9660;':'&#9658;'}</td>
       <td><div class="rp">${dep}&thinsp;&rarr;&thinsp;${arr}</div>
@@ -7567,6 +7572,87 @@ function snowCmp(a,b){
   if(eb!==ea)return eb-ea;
   return (db+ab)-(da+aa);
 }
+// 🌅 v6.45.0 (Dean 2026-12-22): sunrise / sunset in Plan a Flight. "If you leave now": takeoff 30 min
+// from now (cockpit setup + taxi-out), landing after the route's air time (SI's flight_length is air time,
+// see BLOCK_PAD_MIN). Same bands as the flight tags in Performance (perf/native/sun.js — this is a copy,
+// because the page can't load that file; tests/test_v6450_sun.js keeps the two equal):
+// sun -6°..+6° = golden hour, rising = sunrise, setting = sunset; below -6° night; above +6° day.
+const SUN_BAND_DEG=6, SUN_PREP_MIN=30;
+function sunElev(lat,lon,ms){
+  const R=Math.PI/180, d=ms/86400000+2440587.5-2451545.0;
+  const g=((357.529+0.98560028*d)%360)*R, q=(280.459+0.98564736*d)%360;
+  const L=(q+1.915*Math.sin(g)+0.020*Math.sin(2*g))*R, e=(23.439-0.00000036*d)*R;
+  const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)), dec=Math.asin(Math.sin(e)*Math.sin(L));
+  const gmst=((18.697374558+24.06570982441908*d)%24+24)%24, H=(gmst*15+lon)*R-ra, la=lat*R;
+  return Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(H))/R;
+}
+function sunTagAt(lat,lon,ms){
+  if(lat==null||lon==null||ms==null||!isFinite(lat)||!isFinite(lon)||!isFinite(ms))return null;
+  const e=sunElev(lat,lon,ms);
+  if(e>SUN_BAND_DEG)return 'day'; if(e<-SUN_BAND_DEG)return 'night';
+  return sunElev(lat,lon,ms+600000)>e?'sunrise':'sunset';
+}
+let _sunCache=new Map(), _sunMin=-1;
+function routeSun(r,nowMs){
+  if(!r)return null;
+  const now=nowMs!=null?nowMs:Date.now(), min=Math.floor(now/60000);
+  if(nowMs==null&&min!==_sunMin){ _sunCache=new Map(); _sunMin=min; }   // the answer moves with the clock
+  const air=parseInt((r._grp&&r._grp.med)||r.flight_length)||0;
+  const k=r.departure_airport+'>'+r.arrival_airport+'>'+air;
+  if(nowMs==null&&_sunCache.has(k))return _sunCache.get(k);
+  const a=_aptLL(r.departure_airport), b=_aptLL(r.arrival_airport);
+  const toMs=now+SUN_PREP_MIN*60000, ldMs=air>0?toMs+air*60000:null;
+  const end=(ll,ms)=>(ll&&ms!=null)?{tag:sunTagAt(ll[0],ll[1],ms),elev:Math.round(sunElev(ll[0],ll[1],ms))}:null;
+  const v={dep:end(a,toMs),arr:end(b,ldMs),toMs,ldMs};
+  if(nowMs==null)_sunCache.set(k,v);
+  return v;
+}
+const _sunGold=t=>t==='sunrise'||t==='sunset';
+// Sort modes (Dean 2026-12-22: "choose specifically, or just see options"):
+//   'sun'             sunrise or sunset at either end — both ends first, then one end, then none
+//   'sun-dep-sunrise' only routes that DEPART at sunrise come first
+//   'sun-arr-sunset'  only routes that LAND at sunset come first
+// Within a group, the sun nearest the horizon first (the warmest light). Everything else keeps the
+// normal duration order below it.
+function sunCmp(a,b,mode){
+  const sa=routeSun(a), sb=routeSun(b);
+  const want=mode==='sun-dep-sunrise'?{k:'dep',t:'sunrise'}:mode==='sun-arr-sunset'?{k:'arr',t:'sunset'}:null;
+  if(want){
+    const hit=s=>!!(s&&s[want.k]&&s[want.k].tag===want.t);
+    const ha=hit(sa), hb=hit(sb); if(ha!==hb)return ha?-1:1;
+    return ha?Math.abs(sa[want.k].elev)-Math.abs(sb[want.k].elev):0;
+  }
+  const n=s=>s?(_sunGold(s.dep&&s.dep.tag)?1:0)+(_sunGold(s.arr&&s.arr.tag)?1:0):0;
+  const off=s=>{ let t=0; if(s){ if(_sunGold(s.dep&&s.dep.tag))t+=Math.abs(s.dep.elev); if(_sunGold(s.arr&&s.arr.tag))t+=Math.abs(s.arr.elev); } return t; };
+  const na=n(sa), nb=n(sb); if(nb!==na)return nb-na;
+  return na?off(sa)-off(sb):0;
+}
+// Row marker: plain words "Sunrise dep · Sunset arr" (no pictures: the two emoji are indistinguishable at
+// this size — Dean 2026-12-22). Nothing for daylight/night.
+function sunMark(r){
+  const s=routeSun(r); if(!s)return '';
+  const ic={sunrise:'Sunrise',sunset:'Sunset'};
+  const bits=[]; if(s.dep&&_sunGold(s.dep.tag))bits.push(ic[s.dep.tag]+' dep'); if(s.arr&&_sunGold(s.arr.tag))bits.push(ic[s.arr.tag]+' arr');
+  if(!bits.length)return '';
+  const hm=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+  const w=(lbl,e,ms)=>e?lbl+' '+hm(ms)+': '+(e.tag==='day'?'daylight':e.tag)+' (sun '+(e.elev>=0?'+':'')+e.elev+'&deg;)':'';
+  const tip='If you take off in '+SUN_PREP_MIN+' min (times are your clock) &middot; '+[w('Takeoff',s.dep,s.toMs),w('Landing',s.arr,s.ldMs)].filter(Boolean).join(' &middot; ');
+  return '<div class="sunmk" title="'+tip+'" style="margin-top:2px;font-size:10px;font-family:\'JetBrains Mono\',monospace;color:var(--ink2);white-space:nowrap">'+bits.join(' &middot; ')+'</div>';
+}
+// v6.45.0: with a sunrise/sunset sort on, say how many routes match right now — "none" explains why the
+// list looks like the normal order (e.g. no route departs at sunrise in the afternoon).
+function sunSortNote(rs){
+  const srt=(document.getElementById('sort-f')||{}).value||'';
+  if(srt.indexOf('sun')!==0)return '';
+  const hit=r=>{ const v=routeSun(r); if(!v)return false;
+    if(srt==='sun-dep-sunrise')return !!(v.dep&&v.dep.tag==='sunrise');
+    if(srt==='sun-arr-sunset')return !!(v.arr&&v.arr.tag==='sunset');
+    return _sunGold(v.dep&&v.dep.tag)||_sunGold(v.arr&&v.arr.tag); };
+  const n=rs.filter(hit).length;
+  const what=srt==='sun-dep-sunrise'?'depart at sunrise':srt==='sun-arr-sunset'?'land at sunset':'touch sunrise or sunset';
+  return n?' · '+n+' '+(n===1?'route would':'routes would')+' '+what+' if you take off in '+SUN_PREP_MIN+' min (listed first)'
+          :' · none would '+what+' if you take off in '+SUN_PREP_MIN+' min — normal order shown';
+}
 function getWorstCategory(depICAO,arrICAO){
   const rank={LIFR:4,IFR:3,MVFR:2,VFR:1};
   const m1=S.metarCache[(depICAO||'').toUpperCase()];
@@ -9674,7 +9760,9 @@ function updateStats(){
   document.getElementById('st-man').textContent=nonNoise.filter(r=>r.method==='manual').length;
   document.getElementById('st-un').textContent=nonNoise.filter(r=>!r.icao).length;
   const regSize=Object.keys(S.routeRegistry).length;
-  document.getElementById('rbadge').textContent=regSize?getRoutes().length:0;
+  // v6.45.0: a 4-digit count didn't fit the sidebar (it grew a sideways scrollbar) — show 1.3k, full count on hover
+  { const n=regSize?getRoutes().length:0, b=document.getElementById('rbadge');
+    b.textContent=n>=1000?(Math.floor(n/100)/10).toFixed(1).replace(/\.0$/,'')+'k':String(n); b.title=n+' routes match your filters'; }
   updateUnknownCount();
   updateSnapshotInfo();
 }
@@ -9850,5 +9938,5 @@ async function downloadCommunityRoutes(){
 
 </script><div style="position:fixed;bottom:8px;right:12px;font-size:10px;color:var(--ink3);
   font-family:'JetBrains Mono',monospace;letter-spacing:.05em;z-index:9999;
-  pointer-events:none;">v6.44.0</div>
+  pointer-events:none;">v6.45.0</div>
 </body></html>

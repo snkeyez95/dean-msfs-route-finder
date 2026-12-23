@@ -10,7 +10,7 @@
 
 - [VATSIM/overlay audit 2026-07-16](vatsim_audit_2026-07-16.md) — 4 bugs fixed in v6.12.8 (NY_CTR segment loss, graze chime storm, tier/next-up, stray grey dot); 3 low suspects logged; harnesses in scratchpad
 
-- [Project State](project_next_steps.md) — CURRENT: v6.43.0 audit release built 2026-12-19, awaiting release.bat; Dean flies SayIntentions (vPilot auto-start removed)
+- [Project State](project_next_steps.md) — CURRENT: v6.45.0 sunrise/sunset tags built 2026-12-22, awaiting release.bat; v6.44.0 backup/restore released + verified
 - [Response style](feedback_response_style.md) — keep replies brief + on-point but still detailed/explicit, plain English for a non-coder; lead with the answer, cut preamble/recaps
 - [Model selection by task](model_selection_by_task.md) — STANDING RULE: state the best model up front before executing substantive work (Opus design/careful-code, Sonnet routine-code/chat, Haiku simple Q&A); /model switches take effect next turn (plan-with-Fable→/model opus→accept→executes on Opus); /clear+/compact save more than model choice in long sessions
 - [Map & Release Rules](feedback_map_and_release.md) — never change H/viewBox coords; same-version bug; always say release.bat not update.bat

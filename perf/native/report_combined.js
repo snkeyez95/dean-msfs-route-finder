@@ -4,6 +4,7 @@
 const A = require('./report_assets.js');
 const { pyRound, pySum } = require('./stats.js');
 const RC = require('./report_charts.js');
+const SUN = require('./sun.js');
 const { computeCoverage, COVERAGE_AIRCRAFT, COVERAGE_TLODS } = require('./coverage.js');
 const { pyJson, htmlEscape, floatRepr } = require('./report_html.js');
 
@@ -123,16 +124,20 @@ function buildCombinedReport(sessions){
     }
     const link = href ? '<a href="' + href + '" style="color:var(--accent);text-decoration:none">open</a>' : '';
     const prim = isPrimary(s.aircraft) ? '1' : '0';
-    rows += '<tr data-tlod="' + tld + '" data-primary="' + prim + '">' +
+    // v6.45.0: sunrise / sunset / night at each end (index entry `sun`, filled at file time + by the launch backfill)
+    const sunTags = s.sun ? [s.sun.dep, s.sun.arr].filter(t => t && t !== 'day') : [];
+    const sunCell = s.sun ? '<span title="' + htmlEscape(SUN.sunTitle(s.sun)) + '">' + htmlEscape(SUN.sunText(s.sun) || '—') + '</span>' : '<span style="color:var(--text-faint)">—</span>';
+    rows += '<tr data-tlod="' + tld + '" data-primary="' + prim + '" data-sun="' + sunTags.join(' ') + '" data-sun-dep="' + ((s.sun && s.sun.dep) || '') + '" data-sun-arr="' + ((s.sun && s.sun.arr) || '') + '">' +
       '<td>' + (s.timestamp_display || '') + '</td>' +
       '<td>' + htmlEscape(ac) + (s.excluded ? ' <span style="color:var(--text-faint);font-size:9px" title="Confounded run — kept for reference, not counted in any average, chart, or the coverage grid">excluded</span>' : '') + '</td><td class="mono">' + rdisp + '</td>' +
+      '<td style="white-space:nowrap;font-size:11px">' + sunCell + '</td>' +
       '<td class="mono">' + (s.driver_version || 'n/a') + '</td>' +
       '<td class="mono">' + tldDisp + '</td>' +
       '<td class="mono g-' + gr + '">' + floatRepr(p) + ' ms</td>' +
       '<td class="mono">' + (s.stutter_pct != null ? floatRepr(s.stutter_pct) : 'n/a') + '%</td>' +
       '<td class="mono">' + vdisp + '</td><td>' + link + '</td></tr>';
   }
-  if(!rows) rows = '<tr><td colspan="9" style="color:var(--text-faint)">No flights logged yet.</td></tr>';
+  if(!rows) rows = '<tr><td colspan="10" style="color:var(--text-faint)">No flights logged yet.</td></tr>';
 
   // knee note
   const comb = DD.p99.combined;
@@ -179,7 +184,7 @@ function buildCombinedReport(sessions){
 <title>Performance — All Flights</title>
 <style>${A.THEME_BASE_CSS}${A.DASH_CSS}</style>
 </head>
-<body data-dash-v="2">
+<body data-dash-v="3">
   <header>
     <div>
       <div class="title">Performance — All Flights</div>
@@ -190,8 +195,21 @@ function buildCombinedReport(sessions){
     <button class="toggle" id="themeBtn" onclick="toggleTheme()">◐ Light</button>
   </header>
 
+  <div class="ctrls sunbar">
+    <span style="font-size:11px;color:var(--text-faint)">Light at takeoff / landing:</span>
+    <select id="sunFilter" onchange="setSunFilter(this.value)">
+      <option value="">All flights</option>
+      <option value="golden">Golden hour (sunrise or sunset, either end)</option>
+      <option value="dep-sunrise">Sunrise departure</option>
+      <option value="arr-sunset">Sunset arrival</option>
+      <option value="sunrise">Sunrise (either end)</option>
+      <option value="sunset">Sunset (either end)</option>
+      <option value="night">Night (either end)</option>
+    </select>
+    <span id="sunCount" style="font-size:11px;color:var(--text-faint)"></span>
+  </div>
   <table>
-    <thead><tr><th>When</th><th>Aircraft</th><th>Route</th><th>Driver</th><th>TLOD</th>
+    <thead><tr><th>When</th><th>Aircraft</th><th>Route</th><th>Light</th><th>Driver</th><th>TLOD</th>
       <th>P99</th><th>Stutter</th><th>VRAM peak</th><th></th></tr></thead>
     <tbody id="tbody">${rows}</tbody>
   </table>

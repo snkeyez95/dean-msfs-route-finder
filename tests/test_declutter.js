@@ -24,9 +24,9 @@ ok(iTable > 0 && iDet > iTable, 'flight table comes before the folded section');
 ok(!/<details class="summ" id="fleetSummary" open/.test(h), 'folded section is closed by default');
 for (const id of ['covpanel', 'chartP99', 'chartVram', 'tlodFilter', 'segCombined']) ok(h.indexOf('id="' + id + '"') > iDet, id + ' lives inside the folded section');
 ok(/<summary>Fleet summary &amp; TLOD charts<\/summary>/.test(h), 'section label');
-ok(/<body data-dash-v="2">/.test(h), 'dashboard carries the layout marker');
+ok(/<body data-dash-v="3">/.test(h), 'dashboard carries the layout marker');   // v6.45.0: 3 (Light column)
 const bf = read('perf/native/backfill_phases.js');
-ok(/const DASH_V = '2';/.test(bf) && /data-dash-v="' \+ DASH_V \+ '"/.test(bf) && /if \(reports > 0 \|\| dashStale\)/.test(bf), 'launch backfill rebuilds a dashboard without the current marker');
+ok(/const DASH_V = '3';/.test(bf) && /data-dash-v="' \+ DASH_V \+ '"/.test(bf) && /if \(reports > 0 \|\| dashStale( \|\| indexDirty)?\)/.test(bf), 'launch backfill rebuilds a dashboard without the current marker');
 const css = read('perf/native/report_assets/dash.css');
 ok(/summary::before\{content:'▸'/.test(css) && !/[\x00-\x08\x0e-\x1f]/.test(css), 'arrow glyph is a real ▸ (no control characters in the CSS)');
 // dash.js row filter: run the real render() against a stub DOM

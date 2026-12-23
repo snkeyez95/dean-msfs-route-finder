@@ -68,6 +68,11 @@ function buildReport(sessionId, settings, stats, vram, ftInOrder, sortedFt, sess
   const chipPairs = [['Aircraft', htmlEscape(String(aircraft))], ['TLOD', tlodChip]];
   if(route) chipPairs.push(['Route', htmlEscape(route)]);
   chipPairs.push(['Driver', htmlEscape(String(fmt(driverVersion)))], ['Sim', htmlEscape(String(fmt(simVersion)))]);
+  // v6.45.0: sunrise / sunset / night at takeoff and landing (nothing shown for a daylight-only flight)
+  try {
+    const SUN = require('./sun.js'), sun = g(settings, 'sun'), txt = SUN.sunText(sun);
+    if (txt) chipPairs.push(['Light', '<span title="' + htmlEscape(SUN.sunTitle(sun)) + '">' + htmlEscape(txt) + '</span>']);
+  } catch (_) {}
   const chipsHtml = chipPairs.map(([l, v]) => '<span class="chip">' + l + ' <b>' + v + '</b></span>').join('');
 
   const sfps = ms => ms ? pyRound(1000.0 / ms, 1) : null;

@@ -1,7 +1,7 @@
 
   (function(){
     var VIEW='combined';
-    var SHOW_REF=true;
+    var SHOW_REF=true; var SUNF='';   // v6.45.0 Light filter ('' = all)
     var TLODS=DD.tlods, COUNTS=DD.counts, SELECTED={};
     TLODS.forEach(function(t){SELECTED[t]=true;});
     function grade(v){return v<=20?'var(--good)':(v<=33.3?'var(--ok)':'var(--bad)');}
@@ -55,12 +55,21 @@
       document.getElementById('chartVram').innerHTML=barChart(DD.vram,12.5,12,'12 GB ceiling','flat');
       document.getElementById('legP99').innerHTML=legend('grade');
       document.getElementById('legVram').innerHTML=legend('flat');
+      var shown=0;
       Array.prototype.forEach.call(document.querySelectorAll('#tbody tr'),function(tr){
         var t=tr.getAttribute('data-tlod');
         var isRef=tr.getAttribute('data-primary')==='0';
         var tlodOk=(t==null||t==='n/a'||!(t in SELECTED)||SELECTED[t]);   // v6.30.0: a TLOD with no filter chip (e.g. an old TLOD-80 test) is never hidden
-        tr.style.display=(tlodOk && (!isRef||SHOW_REF))?'':'none';});
+        // v6.45.0: Light filter — data-sun lists the non-daylight tags at either end ("sunset night")
+        var sun=(tr.getAttribute('data-sun')||'').split(' ');
+        // 'dep-sunrise' / 'arr-sunset' = that end only; the rest = either end
+        var m=/^(dep|arr)-(.+)$/.exec(SUNF||'');
+        var sunOk=!SUNF||(m?(tr.getAttribute('data-sun-'+m[1])===m[2]):SUNF==='golden'?(sun.indexOf('sunrise')>-1||sun.indexOf('sunset')>-1):sun.indexOf(SUNF)>-1);
+        var show=tlodOk && (!isRef||SHOW_REF) && sunOk;
+        tr.style.display=show?'':'none'; if(show&&tr.getAttribute('data-sun')!=null)shown++;});
+      var sc=document.getElementById('sunCount'); if(sc) sc.textContent=SUNF?(shown+' flight'+(shown===1?'':'s')):'';
     }
+    window.setSunFilter=function(v){SUNF=v||'';try{localStorage.setItem('cfxSunF',SUNF);}catch(e){}render();};
     window.toggleRefRows=function(on){SHOW_REF=on;render();};
     window.toggleRef=function(){
       var cards=document.getElementById('refCards');
@@ -80,5 +89,6 @@
       if(fs){ if(localStorage.getItem('cfxSummOpen')==='1')fs.open=true;
         fs.addEventListener('toggle',function(){try{localStorage.setItem('cfxSummOpen',fs.open?'1':'0');}catch(e){}}); }
     }catch(e){}
+    try{SUNF=localStorage.getItem('cfxSunF')||'';var sf=document.getElementById('sunFilter');if(sf)sf.value=SUNF;}catch(e){}
     buildFilter();render();
   })();

@@ -11,7 +11,21 @@ metadata:
 > Keep this file CURRENT-STATE only. Full history lives in the roadmap plan
 > `imperative-drifting-rain.md` + git log. Rewritten 2026-12-19 (it had drifted to v6.19.0/August).
 
-## CURRENT: v6.44.0 released + verified 2026-12-22 (installed app backs up normally; new files reached D:)
+## CURRENT: v6.45.0 built 2026-12-22, awaiting release.bat (sunrise / sunset / golden-hour tags)
+
+v6.45.0 = light at takeoff/landing (Dean asked 2026-12-22; he flies on LIVE sim time mostly):
+- perf/native/sun.js: sun height (low-precision solar formula), bands -6..+6 rising = sunrise, setting =
+  sunset ("golden hour" = either), < -6 night, > +6 day. Takeoff/landing from telemetry phase column;
+  airports from airport_db.json; index entry `sun` {dep, arr, *_elev, basis pc|sim, approx}.
+- Capture reads the sim's ZULU clock (own SimConnect def id 4) -> settings.sim_clock_offset_s; > 15 min
+  off the PC clock = sim time used (basis 'sim'). NOT yet seen on a live flight.
+- Launch backfill tagged 145/146 flights in a copy (32 touch golden hour). REPORT_V 'sun-v1' (every report
+  regenerates once), DASH_V 3. Dashboard: Light column + filter; report: Light chip.
+- Plan a Flight: sorts "Sunrise or sunset, either end" / "Sunrise departure" / "Sunset arrival" (takeoff = now + 30 min; Dean wants to pick a specific end OR see all) + match count + "Sunrise dep / Sunset arr" (WORDS: the emoji were indistinguishable, Dean 2026-12-22)
+  marker. index.html holds a COPY of the sun math; tests/test_v6450_sun.js checks they agree.
+- Sidebar sideways scrollbar: the Plan a Flight badge hit 4 digits; .sb-nav overflow-x hidden + "1.3k".
+
+### v6.44.0 released + verified 2026-12-22 (installed app backs up normally; new files reached D:)
 
 v6.44.0 = Backup & Restore ready for a clean Windows reinstall (Dean is preparing one):
 - ONE list (lib/data_backup.js MANIFEST) drives backup, restore, pre-restore copy, Setup export. Adds

@@ -1,3 +1,14 @@
+# v6.45.0 — SUNRISE, SUNSET & GOLDEN HOUR TAGS (Dean 2026-12-22) — built, awaiting release.bat
+
+- Every flight tagged with the light at takeoff + landing (Sunrise / Sunset / Night in words; daylight = none),
+  sun -6°..+6° = golden hour. Past flights from the PC clock (he flies live time); new flights also read the
+  sim's ZULU clock and use it when > 15 min off.
+- Performance dashboard: Light column + filter (Golden hour / Sunrise / Sunset / Night). Report: Light chip.
+- Plan a Flight: sorts "Sunrise or sunset, either end" / "Sunrise departure" / "Sunset arrival" + match count + dep/arr marker in words (takeoff assumed now + 30 min). Dashboard filter has the same specific choices.
+- Sidebar: no sideways scrollbar when the Plan a Flight count reaches 4 digits (badge shows 1.3k).
+- TODO after release: confirm on Dean's next flight that summary.settings.sim_clock_offset_s is written
+  (the sim-clock stream has only been tested against a fake SimConnect handle).
+
 # v6.44.0 — BACKUP & RESTORE READY FOR A CLEAN WINDOWS REINSTALL (Dean 2026-12-22)
 
 One shared list (lib/data_backup.js MANIFEST) for backup, restore, pre-restore copy and Setup export; adds sim_profiles, GSX ledger/removed/parked, inbox, window/overlay positions. New/empty profile can't overwrite the backup ("Restore first", CLI exit 3, confirmed override); config\_history keeps the last 10 replaced settings files. Restore blocks all saves, then a full restart; raw frametimes with an identical .gz stay in the backup. Startup links card (Rebuild / Turn off; "library not restored yet" leaves settings alone). Quick launch marks missing apps. Libraries + GSX profiles deliberately NOT in ABRP's backup (pc-rebuild kit owns them). Secrets left as is (option A). Tests: tests/test_v6440_backup_restore.js (67). Proven on screen on source + built app from an empty temp profile. STATUS: released 2026-12-22; verified in the installed app (normal backup, new files on D:, config\_history created).

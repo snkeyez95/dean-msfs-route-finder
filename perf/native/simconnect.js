@@ -182,6 +182,7 @@ class PhaseTracker {
 // --- node-simconnect I/O (validated at the gate) ---
 const DEF_ID = 1, REQ_ID = 1;
 const DEF_LAND = 3, REQ_LAND = 3;   // v6.22.0: separate SIM_FRAME stream for touchdown FPM + G (id 2 = TITLE)
+const DEF_CLOCK = 4, REQ_CLOCK = 4; // v6.45.0: the sim's own UTC clock, 1 Hz (sunrise/sunset tags on custom-time flights)
 
 // Open a SimConnect session, retrying until success or sustained unreachability. Resolves the handle
 // (sim is alive) or 'no-flight' (sim genuinely closed). log(msg) is optional.
@@ -276,6 +277,28 @@ function attachLandingSampler(handle, landing) {
   } catch (_) {}
 }
 
+// v6.45.0: the sim's UTC clock (ZULU TIME + date) once a second, feeding a sun.js SimClock that keeps
+// the median gap to the PC clock. Its OWN definition + request, like the landing stream above, so a sim
+// that rejects these variables can never disturb the proven 1 Hz rolling/telemetry stream. Fully defensive.
+function attachSimClockSampler(handle, clock) {
+  if (!clock) return;
+  try {
+    const { SimConnectDataType, SimConnectPeriod } = require('node-simconnect');
+    handle.addToDataDefinition(DEF_CLOCK, 'ZULU TIME', 'Seconds', SimConnectDataType.FLOAT64);
+    handle.addToDataDefinition(DEF_CLOCK, 'ZULU DAY OF MONTH', 'Number', SimConnectDataType.FLOAT64);
+    handle.addToDataDefinition(DEF_CLOCK, 'ZULU MONTH OF YEAR', 'Number', SimConnectDataType.FLOAT64);
+    handle.addToDataDefinition(DEF_CLOCK, 'ZULU YEAR', 'Number', SimConnectDataType.FLOAT64);
+    handle.requestDataOnSimObject(REQ_CLOCK, DEF_CLOCK, 0 /* USER */, SimConnectPeriod.SECOND);
+    handle.on('simObjectData', (recv) => {
+      if (recv.requestID !== REQ_CLOCK) return;
+      try {
+        const sec = recv.data.readFloat64(), day = recv.data.readFloat64(), mon = recv.data.readFloat64(), yr = recv.data.readFloat64();
+        clock.update(sec, day, mon, yr, Date.now());
+      } catch (_) {}
+    });
+  } catch (_) {}
+}
+
 // Watch one connection for rolling. Resolves 'rolling' when ground-roll holds AUTO_CONFIRM_SECONDS,
 // or 'dropped' when the connection dies / goes stale (caller rebuilds it — never gives up here).
 function _rollingOrDropped(handle, state, say) {
@@ -340,11 +363,13 @@ async function armAndConnect(appName, log) {
 class ResilientSampler {
   constructor(appName, handle, state, log) {
     this._appName = appName; this._say = log || (() => {});
-    this._stopped = false; this._reconnecting = false; this._landing = null;
+    this._stopped = false; this._reconnecting = false; this._landing = null; this._clock = null;
     this._adopt(handle, state);
   }
   // v6.22.0: begin per-frame touchdown tracking on the live handle (re-attached on reconnect below).
   enableLanding(tracker) { this._landing = tracker; try { attachLandingSampler(this._handle, tracker); } catch (_) {} }
+  // v6.45.0: begin reading the sim's UTC clock (re-attached on reconnect below).
+  enableSimClock(clock) { this._clock = clock; try { attachSimClockSampler(this._handle, clock); } catch (_) {} }
   _adopt(handle, state) {
     this._handle = handle; this._state = state;
     const onDrop = () => this._reconnect('connection dropped');
@@ -381,6 +406,7 @@ class ResilientSampler {
           if (this._stopped) { try { handle.close(); } catch (_) {} return; }
           this._adopt(handle, attachSampler(handle, null));
           if (this._landing) { try { attachLandingSampler(handle, this._landing); } catch (_) {} }
+          if (this._clock) { try { attachSimClockSampler(handle, this._clock); } catch (_) {} }
           this._reconnecting = false;
           this._say('  SimConnect reconnected — phase/movement tracking resumed.');
         })
@@ -415,7 +441,7 @@ function readTitle(handle, timeoutMs = 4000) {
 
 module.exports = {
   computeFpm, classifyPhase, isRolling, PhaseTracker, openWithRetry, attachSampler, readTitle,
-  armAndWaitForRolling, armAndConnect, ResilientSampler, attachLandingSampler, LandingTracker, rateLanding, windComponents, BOUNCE_START_S,
+  armAndWaitForRolling, armAndConnect, ResilientSampler, attachLandingSampler, attachSimClockSampler, LandingTracker, rateLanding, windComponents, BOUNCE_START_S,
   AUTO_MIN_SPEED_KT, AUTO_CONFIRM_SECONDS, ALT_SANE_FT, PHASE_VS_FPM, AUTO_GIVEUP_SECONDS,
   AUTO_START_TIMEOUT_S, STALE_DATA_SECONDS,
 };

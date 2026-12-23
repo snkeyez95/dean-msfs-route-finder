@@ -1663,7 +1663,8 @@ ipcMain.handle('perf-compare-data', () => {
         periodic_spikes: periodic ? (periodic.spikes_periodic ?? 0) : null,
         excluded: s.excluded || midflight || null,   // v6.15.1: auto-exclude mid-flight sim exits
         midflight: midflight || null,
-        route: s.route || null
+        route: s.route || null,
+        sun: s.sun || null   // v6.45.0: sunrise / sunset / night at takeoff + landing (perf/native/sun.js)
       };
     });
     let gfxWatch = null; try { gfxWatch = _gfxWatchMod().watchMeta(); } catch(_){}

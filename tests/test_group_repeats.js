@@ -22,7 +22,7 @@ function mk(S) {
   const window = { api: { saveConfig() {} } };
   const stubs = { S, document, window, RLOG() {}, METAR_STALE_MIN: 180, VSCORE: { on: false }, vscoreFor: () => null,
     getActiveFleet: () => new Set(Object.values(S.routeRegistry).map(r => r.aircraft_type)), fleetCodesFor: c => new Set([c]),
-    getWxPill: () => '<span>wx</span>', getVatsimPill: () => '', vscoreDetailRow: () => '', populateAirlineDropdown() {}, freshNoteHtml: () => '', updateStats() {},
+    getWxPill: () => '<span>wx</span>', sunMark: () => '', sunCmp: () => 0, sunSortNote: () => '', getVatsimPill: () => '', vscoreDetailRow: () => '', populateAirlineDropdown() {}, freshNoteHtml: () => '', updateStats() {},
     renderFreeRouteResults() {}, vatsimFeedGet: async () => ({}), routeNm: () => 100, AI: {}, SI_ACFT_MAP: {}, FLEET_LBL: {}, SIM_LBL: {}, fmtFirstSeen: () => '',
     freshBuild: () => null, freshCfg: () => ({}), freshHides: () => false, sceneryBtnHtml: () => '', hydrateOpenRoute() {}, wxBlock: () => '', qlBtnHtml: () => '', console: { log() {} } };
   const f = new Function(...Object.keys(stubs), src + '\nreturn {getRoutes, getDisplayRoutes, toggleGroupRepeats, pickGroupFlight, renderRoutes};');
